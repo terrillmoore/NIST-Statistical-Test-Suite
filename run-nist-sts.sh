@@ -18,6 +18,7 @@
 #
 # nist-sts-YYYYmmdd-HHMMSS/
 # ├── run-info.txt
+# ├── input.txt
 # ├── console.log
 # └── AlgorithmTesting/
 #     ├── finalAnalysisReport.txt
@@ -172,11 +173,12 @@ else
 fi
 
 input_bytes=$(wc -c < "$input_path")
-required_bits=$((streams * bits))
-required_bytes=$((required_bits / 8))
+required_bits=$(awk -v s="$streams" -v b="$bits" 'BEGIN { printf "%.0f", s * b }')
+required_bytes=$(awk -v rb="$required_bits" 'BEGIN { printf "%.0f", (rb + 7) / 8 }')
+
 if (( input_bytes < required_bytes )); then
-    printf '%s: input too short: have %s bytes, need at least %s bytes (%s streams × %s bits)\n' \
-        "$prog" "$input_bytes" "$required_bytes" "$streams" "$bits" >&2
+    printf '%s: insufficient data before run: have %s bytes (%s bits), need at least %s bytes (%s streams x %s bits = %s bits)\n' \
+        "$prog" "$input_bytes" "$((input_bytes * 8))" "$required_bytes" "$streams" "$bits" "$required_bits" >&2
     exit 1
 fi
 
@@ -209,32 +211,32 @@ Input SHA-256: $input_sha
 Input mode: raw binary (MSB-first bit order as read by this STS implementation)
 Bitstreams: $streams
 Bits per bitstream: $bits
-Total bits consumed: $required_bits
+Total bits required: $required_bits
 Total bytes required: $required_bytes
 Tests: $tests
 Parameters: STS defaults
 INFO
 
-# Interactive answers to assess:
-#   0                  use prescribed input file
-#   link_name          relative path, deliberately short (assess.c uses scanf %s
-#                      into a 200-byte buffer)
-#   test_select_prompt 1 for all tests, or 0 followed by 15 per-test 0/1 flags
-#   0                  accept default test parameters
-#   streams            number of bitstreams
-#   1                  binary input mode
-set +e
-{
+assess_input=$(
     printf '0\n%s\n' "$link_name"
     printf '%s' "$test_select_prompt"
     printf '0\n%s\n1\n' "$streams"
-} | (cd "$sts_dir" && ./assess "$bits") > "$out_dir/console.log" 2>&1
+)
+printf '%s' "$assess_input" > "$out_dir/input.txt"
+
+set +e
+(cd "$sts_dir" && ./assess "$bits") < "$out_dir/input.txt" > "$out_dir/console.log" 2>&1
 sts_status=$?
 set -e
 
 # Preserve the complete set of result files before the next run overwrites them.
 if [[ -d "$sts_dir/experiments/AlgorithmTesting" ]]; then
     cp -a -- "$sts_dir/experiments/AlgorithmTesting" "$out_dir/"
+fi
+
+if grep -q 'READ ERROR:  Insufficient data in file\.' "$out_dir/console.log"; then
+    echo "$prog: STS reported insufficient data in file; see $out_dir/console.log" >&2
+    exit 1
 fi
 
 if (( sts_status != 0 )); then
@@ -247,5 +249,5 @@ if ! grep -q 'Statistical Testing Complete' "$out_dir/console.log"; then
     exit 1
 fi
 
-printf 'NIST STS run completed.\nResults: %s/AlgorithmTesting/finalAnalysisReport.txt\nLog:     %s/console.log\nInfo:    %s/run-info.txt\n' \
-    "$out_dir" "$out_dir" "$out_dir"
+printf 'NIST STS run completed.\nResults: %s/AlgorithmTesting/finalAnalysisReport.txt\nLog:     %s/console.log\nInput:   %s/input.txt\nInfo:    %s/run-info.txt\n' \
+    "$out_dir" "$out_dir" "$out_dir" "$out_dir"
