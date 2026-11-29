@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 #
 # (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
 #
@@ -14,6 +14,7 @@
 # make -C sts
 #
 # sh run-nist-sts.sh --sts-dir $src/sts --streams 100 --bits 1000000 data.bin
+# sh run-nist-sts.sh --sts-dir $src/sts --tests 7,10 --streams 100 --bits 1000000 data.bin
 #
 # nist-sts-YYYYmmdd-HHMMSS/
 # ├── run-info.txt
@@ -34,7 +35,7 @@ prog=${0##*/}
 usage() {
     cat <<USAGE
 Usage:
-  $prog --sts-dir DIR [--streams N] [--bits N] [--output DIR] INPUT
+  $prog --sts-dir DIR [--streams N] [--bits N] [--tests SPEC] [--output DIR] INPUT
 
 DIR must be the repository's sts/ directory (the one containing ./assess
 and ./experiments). INPUT is a raw binary file, or '-' to capture stdin.
@@ -42,16 +43,19 @@ and ./experiments). INPUT is a raw binary file, or '-' to capture stdin.
 Defaults:
   --streams 100
   --bits    1000000 bits per stream
+  --tests   all       (or comma-separated test numbers 1..15, e.g. 7,10)
   --output  ./nist-sts-YYYYmmdd-HHMMSS
 
-The script selects the input-file generator, enables all 15 test families,
-keeps the suite's default test parameters, and selects binary input mode.
+The script selects the input-file generator, enables requested test families
+(all 15 by default), keeps the suite's default test parameters, and selects
+binary input mode.
 
 The binary reader in this STS version consumes input in 32-bit chunks, so
 BITS must be a positive multiple of 32. For example, 1,000,000 is valid.
 
 Example:
   $prog --sts-dir ~/src/NIST-Statistical-Test-Suite/sts capture.bin
+  $prog --sts-dir ~/src/NIST-Statistical-Test-Suite/sts --tests 7,10 capture.bin
   ./uchaos-generator | $prog --sts-dir ~/src/NIST-Statistical-Test-Suite/sts -
 USAGE
 }
@@ -59,6 +63,7 @@ USAGE
 sts_dir=
 streams=100
 bits=1000000
+tests=all
 out_dir=
 input_arg=
 
@@ -73,6 +78,9 @@ while (($#)); do
         --bits)
             (($# >= 2)) || { echo "$prog: --bits requires a number" >&2; exit 2; }
             bits=$2; shift 2 ;;
+        --tests)
+            (($# >= 2)) || { echo "$prog: --tests requires a value" >&2; exit 2; }
+            tests=$2; shift 2 ;;
         --output)
             (($# >= 2)) || { echo "$prog: --output requires a directory" >&2; exit 2; }
             out_dir=$2; shift 2 ;;
@@ -108,6 +116,29 @@ bits=$((10#$bits))
 (( bits % 32 == 0 )) || {
     echo "$prog: --bits must be a multiple of 32 for this STS binary reader" >&2; exit 2;
 }
+
+test_select_prompt=
+if [[ "$tests" == "all" ]]; then
+    test_select_prompt=$'1\n'
+else
+    declare -A enabled_tests=()
+    IFS=',' read -ra raw_list <<< "$tests"
+    (( ${#raw_list[@]} > 0 )) || { echo "$prog: --tests cannot be empty" >&2; exit 2; }
+    for item in "${raw_list[@]}"; do
+        is_uint "$item" && (( 10#$item >= 1 && 10#$item <= 15 )) || {
+            echo "$prog: invalid test number in --tests: $item (expected 1..15 or all)" >&2; exit 2;
+        }
+        enabled_tests[$((10#$item))]=1
+    done
+    test_select_prompt=$'0\n'
+    for t in {1..15}; do
+        if [[ -n "${enabled_tests[$t]:-}" ]]; then
+            test_select_prompt+=$'1\n'
+        else
+            test_select_prompt+=$'0\n'
+        fi
+    done
+fi
 
 command -v realpath >/dev/null 2>&1 || { echo "$prog: realpath is required (coreutils)" >&2; exit 1; }
 command -v sha256sum >/dev/null 2>&1 || { echo "$prog: sha256sum is required (coreutils)" >&2; exit 1; }
@@ -180,21 +211,24 @@ Bitstreams: $streams
 Bits per bitstream: $bits
 Total bits consumed: $required_bits
 Total bytes required: $required_bytes
-Tests: all 15 test families enabled
+Tests: $tests
 Parameters: STS defaults
 INFO
 
 # Interactive answers to assess:
-#   0             use prescribed input file
-#   link_name     relative path, deliberately short (assess.c uses scanf %s
-#                 into a 200-byte buffer)
-#   1             enable all test families
-#   0             accept default test parameters
-#   streams       number of bitstreams
-#   1             binary input mode
+#   0                  use prescribed input file
+#   link_name          relative path, deliberately short (assess.c uses scanf %s
+#                      into a 200-byte buffer)
+#   test_select_prompt 1 for all tests, or 0 followed by 15 per-test 0/1 flags
+#   0                  accept default test parameters
+#   streams            number of bitstreams
+#   1                  binary input mode
 set +e
-printf '0\n%s\n1\n0\n%s\n1\n' "$link_name" "$streams" |
-    (cd "$sts_dir" && ./assess "$bits") > "$out_dir/console.log" 2>&1
+{
+    printf '0\n%s\n' "$link_name"
+    printf '%s' "$test_select_prompt"
+    printf '0\n%s\n1\n' "$streams"
+} | (cd "$sts_dir" && ./assess "$bits") > "$out_dir/console.log" 2>&1
 sts_status=$?
 set -e
 
