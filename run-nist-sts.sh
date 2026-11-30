@@ -231,15 +231,16 @@ test_names=(
     "Linear Complexity"
 )
 
+parameterized_tests=(2 8 9 11 14 15)
 test_mask=
 tests_description=
+declare -a selected_tests=()
 
 if [[ "$tests_arg" == all ]]; then
     test_choice=1
     tests_description="all 15 test families"
 else
     test_choice=0
-    declare -a selected_tests=()
 
     IFS=',' read -r -a requested_tests <<< "$tests_arg"
 
@@ -280,6 +281,18 @@ else
         echo "$prog: no tests selected" >&2
         exit 2
     }
+fi
+
+need_parameter_prompt=0
+if (( test_choice == 1 )); then
+    need_parameter_prompt=1
+else
+    for id in "${parameterized_tests[@]}"; do
+        if (( ${selected_tests[$id]:-0} )); then
+            need_parameter_prompt=1
+            break
+        fi
+    done
 fi
 
 command -v realpath >/dev/null 2>&1 || {
@@ -382,6 +395,7 @@ Total bits consumed: $required_bits
 Total bytes required: $required_bytes
 Input size pre-check: $([[ "$input_arg" == "-" ]] && echo "skipped (stdin)" || echo "passed")
 Tests: $tests_description
+Parameter prompt sent: $( (( need_parameter_prompt )) && echo "yes (0)" || echo "no (skipped by fixParameters)")
 Parameters: STS defaults
 INFO
 
@@ -396,12 +410,21 @@ INFO
 # streams       number of bitstreams
 # 1             binary input mode
 
-if (( test_choice == 1 )); then
-    printf '0\n%s\n1\n0\n%s\n1\n' "$link_name" "$streams" > "$out_dir/input.txt"
-else
-    printf '0\n%s\n0\n%s\n0\n%s\n1\n' \
-        "$link_name" "$test_mask" "$streams" > "$out_dir/input.txt"
-fi
+{
+    printf '0\n%s\n' "$link_name"
+
+    if (( test_choice == 1 )); then
+        printf '1\n'
+    else
+        printf '0\n%s\n' "$test_mask"
+    fi
+
+    if (( need_parameter_prompt )); then
+        printf '0\n'
+    fi
+
+    printf '%s\n1\n' "$streams"
+} > "$out_dir/input.txt"
 
 set +e
 (cd "$sts_dir" && ./assess "$bits") < "$out_dir/input.txt" > "$out_dir/console.log" 2>&1
@@ -420,6 +443,11 @@ fi
 
 if ! grep -q 'Statistical Testing Complete' "$out_dir/console.log"; then
     echo "$prog: STS did not report completion; inspect $out_dir/console.log" >&2
+    exit 1
+fi
+
+if [[ ! -s "$out_dir/AlgorithmTesting/finalAnalysisReport.txt" ]]; then
+    echo "$prog: missing or empty finalAnalysisReport.txt; inspect $out_dir/console.log" >&2
     exit 1
 fi
 
