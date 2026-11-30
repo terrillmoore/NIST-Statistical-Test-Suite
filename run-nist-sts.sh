@@ -332,12 +332,12 @@ else
 fi
 
 input_bytes=$(wc -c < "$input_path")
-required_bits=$((streams * bits))
-required_bytes=$((required_bits / 8))
+required_bits=$(awk -v s="$streams" -v b="$bits" 'BEGIN { printf "%.0f", s * b }')
+required_bytes=$(awk -v rb="$required_bits" 'BEGIN { printf "%.0f", int((rb + 7) / 8) }')
 
 # Check regular files before starting assess. Stdin is deliberately exempt.
 if [[ "$input_arg" != "-" ]]; then
-    if (( input_bytes < required_bytes )); then
+    if awk -v have="$input_bytes" -v need="$required_bytes" 'BEGIN { exit !(have < need) }'; then
         printf '%s: input too short: have %s bytes, need at least %s bytes (%s streams x %s bits)\n' \
             "$prog" "$input_bytes" "$required_bytes" "$streams" "$bits" >&2
         exit 1
