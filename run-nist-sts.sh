@@ -397,15 +397,14 @@ INFO
 # 1             binary input mode
 
 if (( test_choice == 1 )); then
-    assess_answers=$(printf '0\n%s\n1\n0\n%s\n1\n' "$link_name" "$streams")
+    printf '0\n%s\n1\n0\n%s\n1\n' "$link_name" "$streams" > "$out_dir/input.txt"
 else
-    assess_answers=$(printf '0\n%s\n0\n%s\n0\n%s\n1\n' \
-        "$link_name" "$test_mask" "$streams")
+    printf '0\n%s\n0\n%s\n0\n%s\n1\n' \
+        "$link_name" "$test_mask" "$streams" > "$out_dir/input.txt"
 fi
 
 set +e
-printf '%s\n' "$assess_answers" |
-    (cd "$sts_dir" && ./assess "$bits") > "$out_dir/console.log" 2>&1
+(cd "$sts_dir" && ./assess "$bits") < "$out_dir/input.txt" > "$out_dir/console.log" 2>&1
 sts_status=$?
 set -e
 
@@ -424,5 +423,5 @@ if ! grep -q 'Statistical Testing Complete' "$out_dir/console.log"; then
     exit 1
 fi
 
-printf 'NIST STS run completed.\nResults: %s/AlgorithmTesting/finalAnalysisReport.txt\nLog:     %s/console.log\nInfo:    %s/run-info.txt\n' \
-    "$out_dir" "$out_dir" "$out_dir"
+printf 'NIST STS run completed.\nResults: %s/AlgorithmTesting/finalAnalysisReport.txt\nLog:     %s/console.log\nInput:   %s/input.txt\nInfo:    %s/run-info.txt\n' \
+    "$out_dir" "$out_dir" "$out_dir" "$out_dir"
