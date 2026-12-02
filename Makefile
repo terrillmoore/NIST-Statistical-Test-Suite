@@ -40,8 +40,8 @@ endef
 
 runpall: sts/assess
 	@test -n "$(F)" || { \
-  echo "Usage: make runpall F=<file> [S=, B=, T=] [D=]" >&2; \
-    exit 2; }
+    	echo "Usage: make runpall F=<file> [S=, B=, T=] [D=]" >&2; \
+    	exit 2; }
 	sh "$(RUNPALL)" \
 		--sts-dir "$(STSDIR)" \
 		--runner "$(RUNNER)" \

@@ -5,6 +5,23 @@
 # Run selected NIST STS tests in parallel inside a target directory.
 # Each worker gets a lightweight scratch STS directory sharing assess and
 # templates so AlgorithmTesting outputs do not collide across parallel jobs.
+#
+# Example / Benchmark
+#
+# roberto@x280[7]:~/robang74/nist-sts$
+# time sh ./runpall.sh
+# ~/robang74/uchaosys/kdev/data.bin.01
+# real  0m  3.444s
+# user  0m 18.477s
+# sys   0m  0.840s
+# time sh ./run-nist-sts.sh
+# ~/robang74/uchaosys/kdev/data.bin.01
+# real	0m2.033s
+# user	0m1.984s
+# sys	0m0.053s
+# du -m ~/robang74/uchaosys/kdev/data.bin.01
+# 129	/home/roberto/robang74/uchaosys/kdev/data.bin.01
+#
 
 set -Eeuo pipefail
 
@@ -21,17 +38,45 @@ Options:
   --dir DIR         Working/output directory (default: logs)
   --streams N       Number of bitstreams per test (default: 100)
   --bits N          Bits per bitstream (default: 1000000)
+  --sha256 HASH     Use this hash for identify the file, otherwise it computes it
   --tests SPEC      Comma-separated test numbers 1..15 (default: 1..15)
   -h, --help        Show this help
 USAGE
 }
 
-sts_dir=
-runner=
-work_root=logs
+sts_dir=./sts
+runner=./run-nist-sts.sh
 streams=100
 bits=1000000
-tests_spec="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15"
+work_root=logs/$(date +%s)
+# RAF: this sequence is optimised for time execution
+#      because shorter they endure later they starts.
+#
+# Test run #1:
+#     --streams $((4*1024)) --bits $((4*1024*1024))
+# tests_spec="7,15,14,11,8,10,6,5,12,13,9,3,4,2,1"
+# Note that the test n.7 takes 4m to complete while
+# all the others in the same batch complete in 1m5s.
+# while serialising the batch (default) thakes 5m15s.
+#
+# Test run #2:
+#     --streams $((4*1024*1024)) --bits $((4*1024))
+# tests_spec="8,14,15,7,13,11,5,3,12,6,9,2,4,1,10"
+#
+# time sh ./$script --streams $((4*1024))
+#   ~/robang74/uchaosys/kdev/data.bin
+#
+# runpall.sh:
+#   real  0m 50.382s
+#   user  1m 56.821s
+#   sys   0m  6.300s
+# run-nist-sts.sh:
+#   real  1m  7.377s
+#   user  1m  6.982s
+#   sys   0m  0.348s
+
+tests_spec="7,8,15,14,13,11,5,12,3,6,9,10,4,2,1"
+input_sha=none
 input_arg=
 
 while (($#)); do
@@ -54,6 +99,9 @@ while (($#)); do
         --tests)
             (($# >= 2)) || { echo "$prog: --tests requires an argument" >&2; exit 2; }
             tests_spec=$2; shift 2 ;;
+        --sha256)
+            (($# >= 2)) || { echo "$prog: --sha256 requires an argument" >&2; exit 2; }
+            input_sha=$2; shift 2 ;;
         -h|--help)
             usage; exit 0 ;;
         --)
@@ -91,6 +139,7 @@ for t in "${test_list[@]}"; do
     }
 done
 
+ulimit -n $((16*1024))
 mkdir -p -- "$work_root"
 work_root=$(realpath -- "$work_root")
 
@@ -107,23 +156,30 @@ cleanup_all() {
 }
 trap cleanup_all EXIT
 
+test -n "$input_sha" ||\
+    input_sha=$(sha256sum -- "$input_path" | awk '{print $1}')
+
 for t in "${test_list[@]}"; do
     test_num=$((10#$t))
     tid=$(printf '%02d' "$test_num")
     work="$work_root/.sts-work-$$-$tid"
-    out_dir="$work_root/test-$tid"
+    out_dir="$work_root/$tid"
 
+
+    mkdir -p -- "$work"
+    cp -arf "$sts_dir/experiments/" "$work"
     mkdir -p -- "$work/experiments/AlgorithmTesting"
     ln -s -- "$sts_dir/assess" "$work/assess"
     ln -s -- "$sts_dir/templates" "$work/templates"
 
     (
         sh "$runner" \
-            --sts-dir "$work" \
-            --streams "$streams" \
             --bits "$bits" \
+            --streams "$streams" \
             --tests "$test_num" \
+            --sts-dir "$work" \
             --output "$out_dir" \
+            --sha256 "$input_sha" \
             "$input_path"
     ) &
     pids+=("$!")

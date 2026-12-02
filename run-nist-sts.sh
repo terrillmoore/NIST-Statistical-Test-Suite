@@ -50,6 +50,7 @@ Options:
   --tests LIST      Tests to run (default: all)
                     LIST is a comma-separated list of test numbers, 1..15.
   --output DIR      Output directory (default: ./nist-sts-YYYYmmdd-HHMMSS)
+  --sha256 HASH     Use this hash for identify the file, otherwise it computes it
   -h, --help        Display this help
 
 Test numbers:
@@ -85,12 +86,14 @@ are available before starting assess. This check is skipped for stdin.
 USAGE
 }
 
-sts_dir=
+sts_dir=./sts
 streams=100
 bits=1000000
 tests_arg=all
-out_dir=
+out_dir=logs/$(date +%s)
+input_sha=none
 input_arg=
+
 
 while (($#)); do
     case "$1" in
@@ -132,6 +135,14 @@ while (($#)); do
                 exit 2
             }
             out_dir=$2
+            shift 2
+            ;;
+        --sha256)
+            (($# >= 2)) || {
+                echo "$prog: --sha256 requires a directory" >&2
+                exit 2
+            }
+            input_sha=$2
             shift 2
             ;;
         -h|--help)
@@ -300,10 +311,12 @@ command -v realpath >/dev/null 2>&1 || {
     exit 1
 }
 
-command -v sha256sum >/dev/null 2>&1 || {
-    echo "$prog: sha256sum is required (coreutils)" >&2
-    exit 1
-}
+if [[ -z "$input_sha" ]]; then
+    command -v sha256sum >/dev/null 2>&1 || {
+        echo "$prog: sha256sum is required (coreutils)" >&2
+        exit 1
+    }
+fi
 
 sts_dir=$(realpath -- "$sts_dir")
 
@@ -379,7 +392,8 @@ fi
 mkdir -- "$out_dir"
 out_dir=$(realpath -- "$out_dir")
 
-input_sha=$(sha256sum -- "$input_path" | awk '{print $1}')
+[[ -n "$input_sha" ]] ||\
+    input_sha=$(sha256sum -- "$input_path" | awk '{print $1}')
 
 cat > "$out_dir/run-info.txt" <<INFO
 NIST Statistical Test Suite run
