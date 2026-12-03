@@ -87,8 +87,8 @@ USAGE
 }
 
 sts_dir=./sts
-streams=100
-bits=1000000
+bits=$((1024*1024))   # 1000000
+streams=0             # 100
 tests_arg=all
 out_dir=logs/$(date +%s)
 input_sha=none
@@ -196,6 +196,13 @@ done
     exit 2
 }
 
+if [ "$streams" == "0" ]; then
+  printf "Setting streams by file size for $bits bits: "
+  streams=$(du -b $input_arg | cut -f1)
+  streams=$((streams/bits))
+  printf "%d\n" $streams
+fi
+
 is_uint() {
     [[ "$1" =~ ^[0-9]+$ ]]
 }
@@ -219,6 +226,8 @@ bits=$((10#$bits))
     echo "$prog: --bits must be a multiple of 32 for this STS binary reader" >&2
     exit 2
 }
+
+printf "Command 'assess' starts on file and logs into:\n$input_arg\n$out_dir\n\n"
 
 # Translate --tests into the 15-character selection vector expected by assess.
 # Test numbers correspond to the menu displayed by the original NIST STS.
@@ -465,5 +474,8 @@ if [[ ! -s "$out_dir/AlgorithmTesting/finalAnalysisReport.txt" ]]; then
     exit 1
 fi
 
-printf 'NIST STS run completed.\nResults: %s/AlgorithmTesting/finalAnalysisReport.txt\nLog:     %s/console.log\nInput:   %s/input.txt\nInfo:    %s/run-info.txt\n' \
-    "$out_dir" "$out_dir" "$out_dir" "$out_dir"
+report="$out_dir/AlgorithmTesting/finalAnalysisReport.txt"
+printf 'NIST STS run completed.\nResults: %s\nLog:     %s/console.log\nInput:   %s/input.txt\nInfo:    %s/run-info.txt\n\n' \
+    "$report" "$out_dir" "$out_dir" "$out_dir"
+
+{ grep -n \* "$report" | tee >&2; } | grep . || printf "All tests PASSED\n"
