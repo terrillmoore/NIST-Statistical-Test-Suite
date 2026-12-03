@@ -46,8 +46,10 @@ USAGE
 
 sts_dir=./sts
 runner=./run-nist-sts.sh
-streams=100
-bits=1000000
+   # 1000000
+bits=$((1024*1024))
+  # 100
+streams=0
 work_root=logs/$(date +%s)
 # RAF: this sequence is optimised for time execution
 #      because shorter they endure later they starts.
@@ -128,6 +130,13 @@ input_path=$(realpath -- "$input_arg")
 [[ -d "$sts_dir/templates" ]] || { echo "$prog: missing templates dir: $sts_dir/templates" >&2; exit 1; }
 [[ -f "$runner" ]] || { echo "$prog: runner script not found: $runner" >&2; exit 1; }
 [[ -f "$input_path" && -r "$input_path" ]] || { echo "$prog: unreadable input file: $input_arg" >&2; exit 1; }
+
+if [ "$streams" == "0" ]; then
+  printf "\nSetting streams by file size for $bits bitseq: "
+  streams=$(du -b $input_arg | cut -f1)
+  streams=$(( (8 * streams) / bits ))
+  printf "%d\n\n" $streams
+fi
 
 IFS=',' read -r -a test_list <<< "$tests_spec"
 (( ${#test_list[@]} > 0 )) || { echo "$prog: empty --tests list" >&2; exit 2; }

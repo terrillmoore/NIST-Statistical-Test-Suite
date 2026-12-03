@@ -87,8 +87,10 @@ USAGE
 }
 
 sts_dir=./sts
-bits=$((1024*1024))   # 1000000
-streams=0             # 100
+   # 1000000
+bits=$((1024*1024))
+  # 100
+streams=0
 tests_arg=all
 out_dir=logs/$(date +%s)
 input_sha=none
@@ -197,10 +199,10 @@ done
 }
 
 if [ "$streams" == "0" ]; then
-  printf "Setting streams by file size for $bits bits: "
+  printf "\nSetting streams by file size for $bits bits: "
   streams=$(du -b $input_arg | cut -f1)
-  streams=$((streams/bits))
-  printf "%d\n" $streams
+  streams=$(( (8 * streams) / bits ))
+  printf "%d\n\n" $streams
 fi
 
 is_uint() {
@@ -227,7 +229,12 @@ bits=$((10#$bits))
     exit 2
 }
 
-printf "Command 'assess' starts on file and logs into:\n$input_arg\n$out_dir\n\n"
+sizemb=$(( ((streams*bits)+7)/8 ))
+sizemb=$(( ((sizemb)+ 512)/1024 ))
+sizemb=$(( ((sizemb)+ 512)/1024 ))
+printf "Command 'assess' starts on file and logs into:\n$input_arg\n$out_dir\n"
+printf "Arguments are stream=%s and bitseq=%s\n" $streams $bits
+printf "Total data size required: %ld MB\n\n" $sizemb
 
 # Translate --tests into the 15-character selection vector expected by assess.
 # Test numbers correspond to the menu displayed by the original NIST STS.
@@ -366,7 +373,7 @@ else
     }
 fi
 
-input_bytes=$(wc -c < "$input_path")
+input_bytes=$(du -b "$input_path" | cut -f1)
 required_bits=$(awk -v s="$streams" -v b="$bits" 'BEGIN { printf "%.0f", s * b }')
 required_bytes=$(awk -v rb="$required_bits" 'BEGIN { printf "%.0f", int((rb + 7) / 8) }')
 
