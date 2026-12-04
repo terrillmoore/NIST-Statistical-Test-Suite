@@ -172,10 +172,8 @@ void bshr(BYTE *x, int l)
 ******************************************/
 int Mult(BYTE *A, BYTE *B, int LB, BYTE *C, int LC)
 {
-	int		i, j, k, LA;
+	int		i, j, k;
 	DIGIT	result;
-
-	LA = LB + LC;
 
 	for ( i=LB-1; i>=0; i-- ) {
 		result = 0;
@@ -184,7 +182,7 @@ int Mult(BYTE *A, BYTE *B, int LB, BYTE *C, int LC)
 			result = (DIGIT)A[k] + ((DIGIT)(B[i] * C[j])) + (result >> 8);
 			A[k] = (BYTE)result;
 			}
-		A[--k] = (BYTE)(result >> 8);
+		A[i] = (BYTE)(result >> 8);
 	}
 
 	return 0;
@@ -346,7 +344,7 @@ int DivMod(BYTE *x, int lenx, BYTE *n, int lenn, BYTE *quot, BYTE *rem)
 			break;
 		tn++;
 	}
-	if ( !lgth_n )
+	if ( lgth_n <= 0 )
 		return 0;
 	
 	/* point to the MSD of x  */
@@ -355,7 +353,7 @@ int DivMod(BYTE *x, int lenx, BYTE *n, int lenn, BYTE *quot, BYTE *rem)
 			break;
 		tx++;
 	}
-	if ( !lgth_x )
+	if ( lgth_x <= 0 )
 		return 0;
 
 	if ( lgth_x < lgth_n )

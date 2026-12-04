@@ -42,7 +42,7 @@ RandomExcursionsVariant(int n)
 		for ( p=0; p<=17; p++ ) {
 			x = stateX[p];
 			count = walk->visits[x+9];
-			p_value = erfc(fabs(count-J)/(sqrt(2.0*J*(4.0*fabs(x)-2))));
+			p_value = erfc(abs(count-J)/(sqrt(2.0*J*(4.0*abs(x)-2))));
 
 			if ( isNegative(p_value) || isGreaterThanOne(p_value) )
 				fprintf(stats[TEST_RND_EXCURSION_VAR], "\t\t(b) WARNING: P_VALUE IS OUT OF RANGE.\n");

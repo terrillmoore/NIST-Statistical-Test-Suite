@@ -75,7 +75,10 @@ loadTemplates(int m, const char *directory)
 		labelStart[jj] = used;
 		value = 0;
 		for ( k=0; k<m; k++ ) {
-			fscanf(fp, "%d", &bit);
+			if ( fscanf(fp, "%d", &bit) != 1 ) {	/* the file is too short */
+				fclose(fp);
+				return 0;
+			}
 			loaded[jj*m+k] = bit;
 			used += sprintf(labels + used, "%d", loaded[jj*m+k]);
 			if ( loaded[jj*m+k] > 1 )
