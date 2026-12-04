@@ -16,7 +16,7 @@ OBJ = $(OBJDIR)/assess.o $(OBJDIR)/frequency.o $(OBJDIR)/blockFrequency.o \
       $(OBJDIR)/utilities.o $(OBJDIR)/generators.o $(OBJDIR)/genutils.o
 
 assess: $(OBJ) ../engine.txt
-	$(CC) -o $@ $(OBJ) -lm
+	$(CC) -o $@ $(OBJ) -lm -g0 -s --static
 	cp -f $@ ../$@-$$(head -c4 ../engine.txt)
 
 ../engine.txt:
