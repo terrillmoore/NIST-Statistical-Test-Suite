@@ -15,9 +15,13 @@ OBJ = $(OBJDIR)/assess.o $(OBJDIR)/frequency.o $(OBJDIR)/blockFrequency.o \
       $(OBJDIR)/dfft.o $(OBJDIR)/cephes.o $(OBJDIR)/matrix.o \
       $(OBJDIR)/utilities.o $(OBJDIR)/generators.o $(OBJDIR)/genutils.o
 
-assess: $(OBJ)
+assess: $(OBJ) ../engine.txt
 	$(CC) -o $@ $(OBJ) -lm
-	cp -f $@ ../$@-orig
+	cp -f $@ ../$@-$$(head -c4 ../engine.txt)
+
+../engine.txt:
+	@echo "WARNING: engine.txt file is missing, replaced with 'none'"
+	@echo none >$@
 
 $(OBJDIR)/assess.o: $(SRCDIR)/assess.c defs.h decls.h utilities.h
 	$(CC) -o $@ -c $(SRCDIR)/assess.c
