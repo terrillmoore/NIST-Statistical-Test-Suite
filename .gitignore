@@ -55,4 +55,6 @@ dkms.conf
 sts/experiments
 sts/obj
 sts/assess
+sts-fast/obj
+sts-fast/assess
 .vscode

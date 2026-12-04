@@ -13,6 +13,7 @@ Given that this is rather useful code, and that it was unavailable in January 20
 - [How to build on Ubuntu](#how-to-build-on-ubuntu)
     - [Sample run for known input](#sample-run-for-known-input)
     - [Sample test results](#sample-test-results)
+- [Faster version (sts-fast)](#faster-version-sts-fast)
 - [Notes on using the package](#notes-on-using-the-package)
     - [Test input scripts](#test-input-scripts)
     - [Result locations](#result-locations)
@@ -26,6 +27,8 @@ Given that this is rather useful code, and that it was unavailable in January 20
 
 So that we can add the usual GitHub sugar and keep clear "what is new here" vs "what came from NIST", the NIST code is in the subdirectory `sts`.
 
+The subdirectory `sts-fast` holds a faster version of the same program, with its own sources and makefile, and `sts` is left as NIST shipped it. See [Faster version (sts-fast)](#faster-version-sts-fast).
+
 ## How to build on Ubuntu
 
 Because git doesn't store empty directories, you need to do some setup after initial checkout. This repository has a script for that, at the top level: `setup.sh`. The setup procedure is:
@@ -34,6 +37,7 @@ Because git doesn't store empty directories, you need to do some setup after ini
 $ ./setup.sh
 Setting up directories in ./sts/experiments.
 Created ./sts/obj.
+Created ./sts-fast/obj.
 Created ./sts/experiments/AlgorithmTesting.
 Created ./sts/experiments/BBS.
 Created ./sts/experiments/CCG.
@@ -47,6 +51,7 @@ Created ./sts/experiments/XOR.
 Creating the subdirectories via ./sts/experiments/create-dir-script.
 create-dir-script succeeded.
 Directories are set up. Change directory to ./sts and say 'make'!
+For the faster build, say 'make' in ./sts-fast as well.
 $ cd ./sts
 $ make
 ```
@@ -190,6 +195,27 @@ is approximately = 1 for a sample size = 2 binary sequences.
 For further guidelines construct a probability table using the MAPLE program
 provided in the addendum section of the documentation.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+```
+
+## Faster version (sts-fast)
+
+The subdirectory `sts-fast` holds a rewrite of `assess` that uses much less CPU time. For valid input it writes the same files under `experiments/`, byte for byte, as the NIST code in `sts`. [`sts-fast/README.md`](sts-fast/README.md) describes what changed, and the few differences on input that the NIST code cannot handle.
+
+After running `setup.sh`, build it from the top-level directory with:
+
+```console
+$ make -C sts-fast
+```
+
+Like `sts/assess`, it reads `templates/` and writes to `experiments/` in the current directory, so run it from `sts`. To compare the two programs on the sample input, once both are built:
+
+```console
+$ cd sts
+$ ./assess 100000 <../test/data-pi-all-10-streams.txt >/dev/null
+$ rm -rf /tmp/nist-results && cp -R experiments/AlgorithmTesting /tmp/nist-results
+$ ../sts-fast/assess 100000 <../test/data-pi-all-10-streams.txt >/dev/null
+$ diff -r /tmp/nist-results experiments/AlgorithmTesting && echo identical
+identical
 ```
 
 ## Notes on using the package

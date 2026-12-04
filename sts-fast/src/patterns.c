@@ -7,7 +7,8 @@
 #include "../include/externs.h"
 #include "../include/utilities.h"
 
-/* Adds the m-bit windows starting at start .. start+count-1 to counts (1 <= m <= 32) */
+/* Adds the m-bit windows that start at stream bits start .. start+count-1 to counts, each
+   read with its first bit as the most significant (1 <= m <= 32) */
 void
 windowCounts(unsigned int *counts, long start, long count, int m)
 {
@@ -27,8 +28,8 @@ windowCounts(unsigned int *counts, long start, long count, int m)
 	}
 }
 
-/* counts[v] = number of i in 0..n-1 whose m bits i, i+1, ... (taken mod n) read v, first bit
-   on top (1 <= m <= 32) */
+/* counts[v] = number of i in 0..n-1 whose m stream bits i, i+1, ... (positions taken mod n)
+   read v, with bit i as the most significant (1 <= m <= 32) */
 void
 cyclicWindowCounts(unsigned int *counts, int m, int n)
 {
@@ -51,7 +52,7 @@ cyclicWindowCounts(unsigned int *counts, int m, int n)
 	}
 	windowCounts(counts, 0, (long)n - m + 1, m);
 	if ( m > 1 ) {
-		/* the last m-1 windows wrap: bits n-m+1 .. n-1, then 0 .. m-2 */
+		/* the last m-1 windows wrap: stream bits n-m+1 .. n-1, then stream bits 0 .. m-2 */
 		tail = bitWindow(epsilonWords, (long)n - m + 1) >> (65 - m) << (65 - m) | epsilonWords[0] >> (m - 1);
 		for ( j=0; j<m-1; j++ )
 			counts[(tail << j) >> (64 - m)]++;
