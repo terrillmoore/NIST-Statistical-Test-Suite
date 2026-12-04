@@ -348,13 +348,18 @@ computeMetrics(const float *values, int test)
 			if ( A[j] < ALPHA )
 				count++;
 	}
-	else {
+	else {		/* nan (a test that could not compute a p-value) is left out, like the zeros above */
 		for ( j=0; j<sampleSize; j++ ) {
 			c = values[j];
-			if ( c < ALPHA )
-				count++;
-			A[j] = c;
+			if ( !isnan(c) )
+				A[count++] = c;
 		}
+		
+		sampleSize = count;
+		count = 0;
+		for ( j=0; j<sampleSize; j++ )
+			if ( A[j] < ALPHA )
+				count++;
 	}
 	if ( sampleSize == 0 )
 		passCount = 0;
@@ -362,8 +367,11 @@ computeMetrics(const float *values, int test)
 		passCount = sampleSize - count;
 	
 	p_hat = 1.0 - ALPHA;
-	proportion_threshold_max = (p_hat + 3.0 * sqrt((p_hat*ALPHA)/sampleSize)) * sampleSize;
-	proportion_threshold_min = (p_hat - 3.0 * sqrt((p_hat*ALPHA)/sampleSize)) * sampleSize;
+	proportion_threshold_max = proportion_threshold_min = 0;	/* not used when sampleSize is 0 */
+	if ( sampleSize > 0 ) {
+		proportion_threshold_max = (p_hat + 3.0 * sqrt((p_hat*ALPHA)/sampleSize)) * sampleSize;
+		proportion_threshold_min = (p_hat - 3.0 * sqrt((p_hat*ALPHA)/sampleSize)) * sampleSize;
+	}
 	
 	/* Compute Metric 2: Histogram (the bin counts do not depend on the order) */
 	
@@ -403,5 +411,8 @@ computeMetrics(const float *values, int test)
 	
 	free(A);
 	
-	return sampleSize;
+	/* the report's footer counts every sequence, nan or not, as in the NIST code */
+	if ( (test == TEST_RND_EXCURSION) || (test == TEST_RND_EXCURSION_VAR) )
+		return sampleSize;
+	return tp.numOfBitStreams;
 }

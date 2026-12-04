@@ -24,6 +24,18 @@ static int				asciiAtEnd;
 
 static void	runTests(void);
 
+
+/* Stops the program when an answer cannot be read: the input ended or is not a number */
+static void
+checkAnswer(int got)
+{
+	if ( got != 1 ) {
+		printf("\n\nCould not read the answer: the input ended or is not a number.\n");
+		exit(1);
+	}
+}
+
+
 int
 displayGeneratorOptions()
 {
@@ -37,7 +49,7 @@ displayGeneratorOptions()
 	printf("    [6] Modular Exponentiation     [7] Blum-Blum-Shub\n");
 	printf("    [8] Micali-Schnorr             [9] G Using SHA-1\n\n");
 	printf("   Enter Choice: ");
-	scanf("%d", &option);
+	checkAnswer(scanf("%d", &option));
 	printf("\n\n");
 
 	return option;
@@ -56,7 +68,7 @@ generatorOptions(char** streamFile)
 		switch( option ) {
 			case 0:
 				printf("\t\tUser Prescribed Input File: ");
-				scanf("%s", file);
+				checkAnswer(scanf("%s", file));
 				*streamFile = (char*)calloc(200, sizeof(char));
 				sprintf(*streamFile, "%s", file);
 				printf("\n");
@@ -128,7 +140,7 @@ chooseTests()
 	printf("            Enter 0 if you DO NOT want to apply all of the\n");
 	printf("            statistical tests to each sequence and 1 if you DO.\n\n");
 	printf("   Enter Choice: ");
-	scanf("%d", &testVector[0]);
+	checkAnswer(scanf("%d", &testVector[0]));
 	printf("\n");
 	if ( testVector[0] == 1 )
 		for( i=1; i<=NUMOFTESTS; i++ )
@@ -141,7 +153,7 @@ chooseTests()
 		printf("               012345\n");
 		printf("      ");
 		for ( i=1; i<=NUMOFTESTS; i++ ) 
-			scanf("%1d", &testVector[i]);
+			checkAnswer(scanf("%1d", &testVector[i]));
 		printf("\n\n");
 	}
 }
@@ -176,7 +188,7 @@ fixParameters()
 			printf("    [%d] Linear Complexity Test - block length(M):       %d\n", counter++, tp.linearComplexitySequenceLength);
 		printf("\n");
 		printf("   Select Test (0 to continue): ");
-		scanf("%1d", &testid);
+		checkAnswer(scanf("%1d", &testid));
 		printf("\n");
 		
 		counter = 0;
@@ -184,7 +196,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Block Frequency Test block length: ");
-				scanf("%d", &tp.blockFrequencyBlockLength);
+				checkAnswer(scanf("%d", &tp.blockFrequencyBlockLength));
 				printf("\n");
 				continue;
 			}
@@ -193,7 +205,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter NonOverlapping Template Test block Length: ");
-				scanf("%d", &tp.nonOverlappingTemplateBlockLength);
+				checkAnswer(scanf("%d", &tp.nonOverlappingTemplateBlockLength));
 				printf("\n");
 				continue;
 			}
@@ -202,7 +214,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Overlapping Template Test block Length: ");
-				scanf("%d", &tp.overlappingTemplateBlockLength);
+				checkAnswer(scanf("%d", &tp.overlappingTemplateBlockLength));
 				printf("\n");
 				continue;
 			}
@@ -211,7 +223,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Approximate Entropy Test block Length: ");
-				scanf("%d", &tp.approximateEntropyBlockLength);
+				checkAnswer(scanf("%d", &tp.approximateEntropyBlockLength));
 				printf("\n");
 				continue;
 			}
@@ -220,7 +232,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Serial Test block Length: ");
-				scanf("%d", &tp.serialBlockLength);
+				checkAnswer(scanf("%d", &tp.serialBlockLength));
 				printf("\n");
 				continue;
 			}
@@ -229,7 +241,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Linear Complexity Test block Length: ");
-				scanf("%d", &tp.linearComplexitySequenceLength);
+				checkAnswer(scanf("%d", &tp.linearComplexitySequenceLength));
 				printf("\n");
 				continue;
 			}
@@ -248,7 +260,7 @@ fileBasedBitStreams(char *streamFile)
 	printf("    [0] ASCII - A sequence of ASCII 0's and 1's\n");
 	printf("    [1] Binary - Each byte in data file contains 8 bits of data\n\n");
 	printf("   Select input mode:  ");
-	scanf("%1d", &mode);
+	checkAnswer(scanf("%1d", &mode));
 	printf("\n");
 	if ( mode == 0 ) {
 		if ( (fp = fopen(streamFile, "r")) == NULL ) {
@@ -486,22 +498,18 @@ convertToBits(BYTE *x, int xBitLength, int bitsNeeded, int *num_0s, int *num_1s,
 {
 	int		i, j, count, bit;
 	BYTE	mask;
-	int		zeros, ones;
 
 	count = 0;
-	zeros = ones = 0;
 	for ( i=0; i<(xBitLength+7)/8; i++ ) {
 		mask = 0x80;
 		for ( j=0; j<8; j++ ) {
 			if ( *(x+i) & mask ) {
 				bit = 1;
 				(*num_1s)++;
-				ones++;
 			}
 			else {
 				bit = 0;
 				(*num_0s)++;
-				zeros++;
 			}
 			mask >>= 1;
 			epsilon[*bitsRead] = bit;
@@ -557,7 +565,7 @@ openOutputStreams(int option)
 		}
 	}
 	printf("   How many bitstreams? ");
-	scanf("%d", &numOfBitStreams);
+	checkAnswer(scanf("%d", &numOfBitStreams));
 	tp.numOfBitStreams = numOfBitStreams;
 	printf("\n");
 }
