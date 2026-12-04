@@ -26,6 +26,8 @@ record empty directories. I'd like to keep the NIST distribution pristene
 (at least for now), so you need to run this script after a clean checkout,
 before doing your first build. It won't hurt to re-run it.
 
+It also creates sts-fast/obj, which the faster build in sts-fast needs.
+
 For testing, $PNAME --clean will remove all the subdirectories that this
 script creates.
 EOF
@@ -42,6 +44,7 @@ function _error {
 }
 
 ROOTDIR=$(dirname "$0")/sts
+FASTDIR=$(dirname "$0")/sts-fast
 
 if [ ! -d "$ROOTDIR" ]; then
 	_error "STS distribution directory not found:" "$ROOTDIR/sts"
@@ -59,6 +62,9 @@ function _prefix {
 # use an array for SUBDIRS, in case ROOTDIR expansion contains spaces.
 typeset -a SUBDIRS
 SUBDIRS+=("$(_prefix "$ROOTDIR" obj)")
+if [ -d "$FASTDIR" ]; then
+	SUBDIRS+=("$(_prefix "$FASTDIR" obj)")
+fi
 for i in AlgorithmTesting BBS CCG G-SHA1 LCG MODEXP MS QCG1 QCG2 XOR; do
 	SUBDIRS+=("$(_prefix "$ROOTDIR/experiments" $i)")
 done
@@ -105,5 +111,8 @@ echo "Creating the subdirectories via $ROOTDIR/experiments/create-dir-script."
 	) || exit $?
 
 echo "Directories are set up. Change directory to $ROOTDIR and say 'make'!"
+if [ -d "$FASTDIR" ]; then
+	echo "For the faster build, say 'make' in $FASTDIR as well."
+fi
 
 exit 0
