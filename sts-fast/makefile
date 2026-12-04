@@ -16,7 +16,7 @@ OBJ = $(OBJDIR)/assess.o $(OBJDIR)/frequency.o $(OBJDIR)/blockFrequency.o \
       $(OBJDIR)/utilities.o $(OBJDIR)/generators.o $(OBJDIR)/genutils.o \
       $(OBJDIR)/patterns.o
 
-assess: $(OBJ)
+assess-fast: $(OBJ)
 	$(CC) -o $@ $(OBJ) -lm
 
 $(OBJDIR)/assess.o: $(SRCDIR)/assess.c defs.h decls.h utilities.h cephes.h
@@ -99,6 +99,6 @@ $(OBJDIR)/generators.o: $(SRCDIR)/generators.c defs.h externs.h utilities.h \
 	$(CC) -o $@ $(GCCFLAGS) $(SRCDIR)/generators.c
 
 clean:
-	rm -f assess $(OBJDIR)/*.o
+	rm -f assess-fast $(OBJDIR)/*.o
 
-rebuild: clean assess
+rebuild: clean assess-fast

@@ -1,16 +1,16 @@
 # sts-fast
 
-A faster version of `assess` from `../sts` (sts-2.1.2, the NIST SP 800-22 statistical test suite). For valid input it writes the same files under `experiments/`, byte for byte, as the NIST code, and it needs much less CPU time to do it. On our test runs it used about 1/200 of the CPU time of `../sts/assess` as built by its makefile, which passes no optimization flag, and about 1/90 of the same NIST sources built with `-O2`.
+`assess-fast` is a faster version of `assess` from `../sts` (sts-2.1.2, the NIST SP 800-22 statistical test suite). For valid input it writes the same files under `experiments/`, byte for byte, as the NIST code, and it needs much less CPU time to do it. On our test runs it used about 1/200 of the CPU time of `../sts/assess` as built by its makefile, which passes no optimization flag, and about 1/90 of the same NIST sources built with `-O2`.
 
 The sources started as a copy of `../sts`. Files that did not need to change are identical to their NIST counterparts, so `diff -r ../sts/src src`, `diff -r ../sts/include include` and `diff ../sts/makefile makefile` show every change.
 
 ## Building and running
 
-Run `../setup.sh` once after checkout (it creates `obj/` here), then say `make` in this directory. That builds `assess` here. Like the NIST program, it reads `templates/` and writes to `experiments/` relative to the current directory, so run it from `../sts`:
+Run `../setup.sh` once after checkout (it creates `obj/` here), then say `make` in this directory. That builds `assess-fast` here. Like the NIST program, it reads `templates/` and writes to `experiments/` relative to the current directory, so run it from `../sts`:
 
 ```console
 $ cd ../sts
-$ ../sts-fast/assess 100000 <../test/data-pi-all-10-streams.txt
+$ ../sts-fast/assess-fast 100000 <../test/data-pi-all-10-streams.txt
 ```
 
 The prompts, the answers it accepts and the files it writes are the same as for `../sts/assess`.
@@ -30,7 +30,9 @@ Every floating-point value that ends up in an output file is computed with the o
 
 ## Behaviour that differs from ../sts
 
-These differences only show up on input that the NIST code cannot handle:
+`assess-fast` returns 0 after a good run and 1 for the usage message, where `../sts/assess` returns 1 and 0. It also returns 1 when the input file runs out before the last stream, after writing the output files as described below. Both programs exit with status 255 when they can't open the input file or an output file.
+
+The other differences only show up on input that the NIST code cannot handle:
 
 - An ASCII file shorter than n x N no longer aborts with a double free. It prints the same "insufficient data" message, stops reading, and still writes the output files, as the NIST code already does for a short binary file. The streams that were not read take the last p-value read, so the final report of such a run is meaningless.
 - RandomExcursions no longer writes past its cycle array when a stream has too many cycles.

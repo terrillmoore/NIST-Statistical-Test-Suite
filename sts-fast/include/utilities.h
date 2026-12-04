@@ -18,6 +18,7 @@ int		convertToBits(BYTE *x, int xBitLength, int bitsNeeded, int *num_0s, int *nu
 void	openOutputStreams(int option);
 void	invokeTestSuite(int option, char *streamFile);
 void	nist_test_suite();
+int		streamsTested(void);
 
 /* Partial sums S_k of the +1/-1 walk over the current stream, k = 1..n */
 typedef struct _walkSummary {

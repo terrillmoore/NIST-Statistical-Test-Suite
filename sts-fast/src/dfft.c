@@ -26,7 +26,7 @@ void __ogg_fdcosqf(int n, double *x, double *wsave, int *ifac)
 void __ogg_fdcosqb(int n, double *x, double *wsave, int *ifac)
 */
 
-/* Changes for the faster assess:
+/* Changes for assess-fast:
 
 The test suite only uses the forward real transform. This file keeps
 __ogg_fdrffti(), dradf2(), dradf4() and dradfg() as they were (drfti1()

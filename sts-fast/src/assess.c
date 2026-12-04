@@ -68,7 +68,7 @@ main(int argc, char *argv[])
 	if ( argc != 2 ) {
 		printf("Usage: %s <stream length>\n", argv[0]);
 		printf("   <stream length> is the length of the individual bit stream(s) to be processed\n");
-		return 0;
+		return 1;
 	}
 
 	tp.n = atoi(argv[1]);
@@ -110,8 +110,15 @@ main(int argc, char *argv[])
 	fprintf(summary, "------------------------------------------------------------------------------\n");
 	postProcessResults(option);
 	fclose(summary);
+	if ( option == 0 )		/* generatorOptions() allocates only an input file's name */
+		free(streamFile);
 
-	return 1;
+	/*
+	 * 0 after a good run. When the input file ran out before the last stream, or a
+	 * stream could not be allocated, the output files are still written but the
+	 * status is 1.
+	 */
+	return ( streamsTested() == tp.numOfBitStreams ) ? 0 : 1;
 }
 
 static void

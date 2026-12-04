@@ -56,5 +56,5 @@ sts/experiments
 sts/obj
 sts/assess
 sts-fast/obj
-sts-fast/assess
+sts-fast/assess-fast
 .vscode

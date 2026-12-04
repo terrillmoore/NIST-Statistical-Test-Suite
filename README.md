@@ -199,7 +199,7 @@ provided in the addendum section of the documentation.
 
 ## Faster version (sts-fast)
 
-The subdirectory `sts-fast` holds a rewrite of `assess` that uses much less CPU time. For valid input it writes the same files under `experiments/`, byte for byte, as the NIST code in `sts`. [`sts-fast/README.md`](sts-fast/README.md) describes what changed, and the few differences on input that the NIST code cannot handle.
+The subdirectory `sts-fast` holds `assess-fast`, a rewrite of `assess` that uses much less CPU time. For valid input it writes the same files under `experiments/`, byte for byte, as the NIST code in `sts`. [`sts-fast/README.md`](sts-fast/README.md) describes what changed and how it differs from `sts/assess`, including the exit status.
 
 After running `setup.sh`, build it from the top-level directory with:
 
@@ -213,7 +213,7 @@ Like `sts/assess`, it reads `templates/` and writes to `experiments/` in the cur
 $ cd sts
 $ ./assess 100000 <../test/data-pi-all-10-streams.txt >/dev/null
 $ rm -rf /tmp/nist-results && cp -R experiments/AlgorithmTesting /tmp/nist-results
-$ ../sts-fast/assess 100000 <../test/data-pi-all-10-streams.txt >/dev/null
+$ ../sts-fast/assess-fast 100000 <../test/data-pi-all-10-streams.txt >/dev/null
 $ diff -r /tmp/nist-results experiments/AlgorithmTesting && echo identical
 identical
 ```

@@ -300,6 +300,14 @@ sequenceLoaded(void)
 }
 
 
+/* The number of streams tested so far: sequenceLoaded() counts them in sequenceId */
+int
+streamsTested(void)
+{
+	return (int)sequenceId;
+}
+
+
 static inline uint64_t
 load64be(const unsigned char *p)
 {
