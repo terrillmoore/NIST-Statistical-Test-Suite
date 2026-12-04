@@ -36,7 +36,7 @@ set -Eeuo pipefail
 prog=${0##*/}
 
 usage() {
-    cat <<USAGE
+    cat >&2 <<USAGE
 Usage:
   $prog --sts-dir DIR [OPTIONS] INPUT
 
@@ -84,6 +84,7 @@ Therefore BITS must be a positive multiple of 32.
 For regular files, the script checks that at least STREAMS * BITS bits
 are available before starting assess. This check is skipped for stdin.
 USAGE
+  exit $1
 }
 
 sts_dir=./sts
@@ -96,107 +97,65 @@ out_dir=logs/$(date +%s)
 input_sha=none
 input_arg=
 
+args_exit() {
+echo "$prog: $@" >&2; exit 2;
+}
 
 while (($#)); do
     case "$1" in
         --sts-dir)
-            (($# >= 2)) || {
-                echo "$prog: --sts-dir requires a directory" >&2
-                exit 2
-            }
-            sts_dir=$2
-            shift 2
+            (($# >= 2)) || args_exit "--sts-dir requires a directory"
+            sts_dir=$2; shift 2
             ;;
         --streams)
-            (($# >= 2)) || {
-                echo "$prog: --streams requires a number" >&2
-                exit 2
-            }
-            streams=$2
-            shift 2
+            (($# >= 2)) || args_exit "--streams requires a number"
+            streams=$2; shift 2
             ;;
         --bits)
-            (($# >= 2)) || {
-                echo "$prog: --bits requires a number" >&2
-                exit 2
-            }
-            bits=$2
-            shift 2
+            (($# >= 2)) || args_exit "--bits requires a number"
+            bits=$2; shift 2
             ;;
         --tests)
-            (($# >= 2)) || {
-                echo "$prog: --tests requires a list" >&2
-                exit 2
-            }
-            tests_arg=$2
-            shift 2
+            (($# >= 2)) || args_exit "--tests requires a list"
+            tests_arg=$2; shift 2
             ;;
         --output)
-            (($# >= 2)) || {
-                echo "$prog: --output requires a directory" >&2
-                exit 2
-            }
-            out_dir=$2
-            shift 2
+            (($# >= 2)) || args_exit "--output requires a directory"
+            out_dir=$2; shift 2
             ;;
         --sha256)
-            (($# >= 2)) || {
-                echo "$prog: --sha256 requires a directory" >&2
-                exit 2
-            }
-            input_sha=$2
-            shift 2
+            (($# >= 2)) || args_exit "--sha256 requires a directory"
+            input_sha=$2; shift 2
             ;;
         -h|--help)
             usage
-            exit 0
             ;;
         --)
             shift
-            (($# == 1)) || {
-                usage >&2
-                exit 2
-            }
+            (($# == 1)) || usage 2
             input_arg=$1
             shift
             break
             ;;
         -*)
             if [[ "$1" == "-" ]]; then
-                [[ -z "$input_arg" ]] || {
-                    echo "$prog: only one input is allowed" >&2
-                    exit 2
-                }
+                [[ -z "$input_arg" ]] || args_exit "only one input is allowed"
                 input_arg=-
                 shift
             else
-                echo "$prog: unknown option: $1" >&2
-                usage >&2
-                exit 2
+                args_exit "unknown option: $1 (use --help)"
             fi
             ;;
         *)
-            [[ -z "$input_arg" ]] || {
-                echo "$prog: only one input is allowed" >&2
-                exit 2
-            }
+            [[ -z "$input_arg" ]] || args_exit "only one input is allowed"
             input_arg=$1
             shift
             ;;
     esac
 done
 
-[[ -n "$sts_dir" ]] || {
-    echo "$prog: --sts-dir is required" >&2
-    usage >&2
-    exit 2
-}
-
-[[ -n "$input_arg" ]] || {
-    echo "$prog: INPUT is required" >&2
-    usage >&2
-    exit 2
-}
+[[ -n "$sts_dir" ]] || args_exit "--sts-dir is required (use --help)"
+[[ -n "$input_arg" ]] || args_exit "INPUT is required"
 
 if [ "$streams" == "0" ]; then
   printf "\nSetting streams by file size for $bits bits: "
@@ -210,24 +169,18 @@ is_uint() {
 }
 
 is_uint "$streams" &&
-    (( 10#$streams > 0 && 10#$streams <= 2147483647 )) || {
-        echo "$prog: --streams must be in the range 1..2147483647" >&2
-        exit 2
-    }
+    (( 10#$streams > 0 && 10#$streams <= 2147483647 )) ||\
+      args_exit "--streams must be in the range 1..2147483647"
 
 is_uint "$bits" &&
-    (( 10#$bits > 0 && 10#$bits <= 2147483647 )) || {
-        echo "$prog: --bits must be in the range 1..2147483647" >&2
-        exit 2
-    }
+    (( 10#$bits > 0 && 10#$bits <= 2147483647 )) ||\
+        args_exit "--bits must be in the range 1..2147483647"
 
 streams=$((10#$streams))
 bits=$((10#$bits))
 
-(( bits % 32 == 0 )) || {
-    echo "$prog: --bits must be a multiple of 32 for this STS binary reader" >&2
-    exit 2
-}
+(( bits % 32 == 0 )) ||\
+    args_exit "--bits must be a multiple of 32 for this STS binary reader"
 
 sizemb=$(( ((streams*bits)+7)/8 ))
 sizemb=$(( ((sizemb)+ 512)/1024 ))
@@ -271,23 +224,17 @@ else
 
     IFS=',' read -r -a requested_tests <<< "$tests_arg"
 
-    ((${#requested_tests[@]} > 0)) || {
-        echo "$prog: empty --tests list" >&2
-        exit 2
-    }
+    ((${#requested_tests[@]} > 0)) ||\
+        args_exit "empty --tests list"
 
     for test_id in "${requested_tests[@]}"; do
-        [[ "$test_id" =~ ^[0-9]{1,2}$ ]] || {
-            echo "$prog: invalid test number: $test_id" >&2
-            exit 2
-        }
+        [[ "$test_id" =~ ^[0-9]{1,2}$ ]] ||\
+            args_exit "invalid test number: $test_id"
 
         test_id=$((10#$test_id))
 
-        (( test_id >= 1 && test_id <= 15 )) || {
-            echo "$prog: test number must be in the range 1..15: $test_id" >&2
-            exit 2
-        }
+        (( test_id >= 1 && test_id <= 15 )) ||\
+            args_exit "test number must be in the range 1..15: $test_id"
 
         selected_tests[$test_id]=1
     done
@@ -304,10 +251,8 @@ else
         fi
     done
 
-    [[ "$test_mask" == *1* ]] || {
-        echo "$prog: no tests selected" >&2
-        exit 2
-    }
+    [[ "$test_mask" == *1* ]] ||\
+        args_exit "no tests selected"
 fi
 
 need_parameter_prompt=0
@@ -322,29 +267,21 @@ else
     done
 fi
 
-command -v realpath >/dev/null 2>&1 || {
-    echo "$prog: realpath is required (coreutils)" >&2
-    exit 1
-}
+command -v realpath >/dev/null 2>&1 ||\
+    args_exit "realpath is required (coreutils)"
 
 if [[ -z "$input_sha" ]]; then
-    command -v sha256sum >/dev/null 2>&1 || {
-        echo "$prog: sha256sum is required (coreutils)" >&2
-        exit 1
-    }
+    command -v sha256sum >/dev/null 2>&1 ||\
+        args_exit "sha256sum is required (coreutils)"
 fi
 
 sts_dir=$(realpath -- "$sts_dir")
 
-[[ -x "$sts_dir/assess" ]] || {
-    echo "$prog: executable not found: $sts_dir/assess (run setup.sh and make first)" >&2
-    exit 1
-}
+[[ -x "$sts_dir/assess" ]] ||\
+    args_exit "executable not found: $sts_dir/assess (run setup.sh and make first)"
 
-[[ -d "$sts_dir/experiments/AlgorithmTesting" ]] || {
-    echo "$prog: missing experiments/AlgorithmTesting; run the repository's ../setup.sh first" >&2
-    exit 1
-}
+[[ -d "$sts_dir/experiments/AlgorithmTesting" ]] ||\
+    args_exit "missing experiments/AlgorithmTesting; run the repository's ../setup.sh first"
 
 stdin_tmp=
 link_path="$sts_dir/.nist-sts-input-$$"
@@ -367,10 +304,8 @@ if [[ "$input_arg" == "-" ]]; then
 else
     input_path=$(realpath -- "$input_arg")
 
-    [[ -f "$input_path" && -r "$input_path" ]] || {
-        echo "$prog: input is not a readable regular file: $input_arg" >&2
-        exit 1
-    }
+    [[ -f "$input_path" && -r "$input_path" ]] ||\
+        args_exit "input is not a readable regular file: $input_arg"
 fi
 
 input_bytes=$(du -b "$input_path" | cut -f1)
@@ -387,8 +322,7 @@ if [[ "$input_arg" != "-" ]]; then
 fi
 
 if [[ -e "$link_path" || -L "$link_path" ]]; then
-    echo "$prog: temporary input path already exists: $link_path" >&2
-    exit 1
+    args_exit "temporary input path already exists: $link_path"
 fi
 
 ln -s -- "$input_path" "$link_path"
@@ -401,8 +335,7 @@ fi
 mkdir -p -- "$(dirname -- "$out_dir")"
 
 if [[ -e "$out_dir" ]]; then
-    echo "$prog: output directory already exists: $out_dir" >&2
-    exit 1
+    args_exit "output directory already exists: $out_dir"
 fi
 
 mkdir -- "$out_dir"
@@ -467,18 +400,15 @@ if [[ -d "$sts_dir/experiments/AlgorithmTesting" ]]; then
 fi
 
 if (( sts_status != 0 )); then
-    echo "$prog: assess exited with status $sts_status; see $out_dir/console.log" >&2
-    exit "$sts_status"
+    args_exit "assess exited with status $sts_status; see $out_dir/console.log"
 fi
 
 if ! grep -q 'Statistical Testing Complete' "$out_dir/console.log"; then
-    echo "$prog: STS did not report completion; inspect $out_dir/console.log" >&2
-    exit 1
+    args_exit "STS did not report completion; inspect $out_dir/console.log"
 fi
 
 if [[ ! -s "$out_dir/AlgorithmTesting/finalAnalysisReport.txt" ]]; then
-    echo "$prog: missing or empty finalAnalysisReport.txt; inspect $out_dir/console.log" >&2
-    exit 1
+    args_exit "missing or empty finalAnalysisReport.txt; inspect $out_dir/console.log"
 fi
 
 report="$out_dir/AlgorithmTesting/finalAnalysisReport.txt"

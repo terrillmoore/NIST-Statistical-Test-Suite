@@ -131,6 +131,8 @@ input_path=$(realpath -- "$input_arg")
 [[ -f "$runner" ]] || { echo "$prog: runner script not found: $runner" >&2; exit 1; }
 [[ -f "$input_path" && -r "$input_path" ]] || { echo "$prog: unreadable input file: $input_arg" >&2; exit 1; }
 
+test -e setup.sh && sh ./setup.sh
+
 if [ "$streams" == "0" ]; then
   printf "\nSetting streams by file size for $bits bitseq: "
   streams=$(du -b $input_arg | cut -f1)
@@ -202,20 +204,40 @@ for idx in "${!pids[@]}"; do
     fi
 done
 
+algostrn="AlgorithmTesting"
+analfile="finalAnalysisReport.txt"
+
 for tid in "${tids[@]}"; do
-    out_dir="$work_root/test-$tid"
-    echo "==================== TEST $tid ===================="
-    if [[ -f "$out_dir/console.log" ]]; then
-        cat -- "$out_dir/console.log"
+    fle="$work_root/$tid/$algostrn/$analfile"
+    if [[ ! -f "$fle" ]]; then
+        echo "-------------------- REPORT $tid ------------------"
+        echo "$work_root/"
+        echo "  /$tid/$algostrn/$analfile"
+        echo "(missing $analfile for test $tid)"
     else
-        echo "(missing console.log)"
-    fi
-    echo "-------------------- REPORT $tid ------------------"
-    if [[ -f "$out_dir/AlgorithmTesting/finalAnalysisReport.txt" ]]; then
-        cat -- "$out_dir/AlgorithmTesting/finalAnalysisReport.txt"
-    else
-        echo "(missing finalAnalysisReport.txt)"
+        valtid="$tid"
     fi
 done
 
+{
+  reports=$(find $work_root -name $analfile | grep "[0-9]/[0-9]" | grep $algostrn | sort -n)
+  validf="$work_root/$valtid/$algostrn/$analfile"
+  # file header
+  head -n3 $validf
+  # test IDs
+  for f in $reports; do head -n 4 $f | tail -n1; done
+  # column header
+  head -n7 $validf | tail -n3
+  # results
+  for f in $reports; do head -n -10 $f | tac | head -n -7 | tac; done
+  for i in $(seq 1 40); do printf "%c " '-'; done; echo
+  echo "The minimum pass rate for"
+  for f in $reports; do tail -n6 $f | head -n3 | tr '\n' ' '; echo; done |\
+    sed -e "s/The minimum pass rate for the //" | sort | uniq
+  # footer
+  tail -n4 $validf
+} | tee "$work_root/$analfile"
+echo "Complete results file path:"
+echo "$work_root/$analfile"
+echo
 exit "$rc"
