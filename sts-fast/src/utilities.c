@@ -8,17 +8,11 @@ U T I L I T I E S
 #include <math.h>
 #include <time.h>
 #include <limits.h>
-#ifdef _WIN32
-#include <io.h>
-#define	isatty	_isatty
-#define	fileno	_fileno
-#else
-#include <unistd.h>
-#endif
 #include "../include/externs.h"
 #include "../include/utilities.h"
 #include "../include/generators.h"
 #include "../include/stat_fncs.h"
+#include "../include/nist_os.h"
 
 #define ASCII_BUFFER	(1 << 20)
 
@@ -132,7 +126,7 @@ answersFromTerminal(void)
 	static int	terminal = -1;
 
 	if ( terminal < 0 )
-		terminal = isatty(fileno(stdin)) ? 1 : 0;
+		terminal = nist_isatty(nist_fileno(stdin)) ? 1 : 0;
 	return terminal;
 }
 
