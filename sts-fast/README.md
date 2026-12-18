@@ -19,7 +19,12 @@ To reproduce the NIST code's output, give `-nist` before the stream length:
 $ ../sts-fast/assess-fast -nist 100000 <../test/data-pi-all-10-streams.txt
 ```
 
-The prompts and the answers it accepts are the same as for `../sts/assess`.
+The prompts are the same as for `../sts/assess`. The answers are read without `scanf`, in this format:
+
+- An answer is a token: a run of bytes other than white space (space, tab, newline, CR, vertical tab, form feed). Any amount of white space, blank lines included, separates answers, so the answers may be one per line, all on one line, or in a file with CRLF line ends.
+- A number is an optional sign and one or more decimal digits, the whole token, and must fit in an `int`. `12` is the number 12; the NIST program reads the one-digit menus (the parameter menu and the input format) with `%1d`, which takes `12` as 1 followed by 2.
+- The input file name is one token, of any length. Any byte other than white space and NUL may appear in it. The NIST program copies it into a 200-byte buffer without a length check.
+- The test mask is 15 digits, each 0 or 1. White space other than a newline may appear between the digits (`1 0 1 ...`), but the mask must be on one line, and white space or the end of the input must follow it.
 
 ## What changed
 
@@ -48,7 +53,8 @@ The other differences only show up on input that the NIST code cannot handle:
 - When a test writes fewer p-values than expected (for example Universal with n < 387,840), the missing values repeat the last one read, as in the NIST code, but no uninitialised value reaches the `data<k>.txt` files or the final report (0 is used when nothing was read).
 - Characters other than 0 and 1 in ASCII input are skipped. The NIST reader stores the digits 2-9 as they are (`freq.txt` counts them as ones), and at the first letter it stops consuming input, so every remaining bit repeats the last one read.
 - For very large block sizes, Serial and ApproximateEntropy may report "Insufficient memory" for different m than the NIST code: the counts here take less memory, and m > 30 (Serial) and m > 29 (ApproximateEntropy) are refused outright.
-- When an answer to one of the questions can't be read (the answers end early or one isn't a number), the program stops with status 1. The NIST program ignores the failure and goes on with whatever value the variable held, which can mean asking the same question forever.
+- When an answer doesn't follow the format above, or the answers end early, the program says why and stops with status 1. The NIST program ignores a failed read and goes on with whatever value the variable held, which can mean asking the same question forever.
+- The answer to "apply all of the statistical tests" and the input format must each be 0 or 1. The NIST program treats any other answer to the first as 0, and given any other input format it reads no data. An out-of-range number for any menu (the generator, "all tests", the parameter menu or the input format) is an error when the answers come from a file or a pipe. When stdin is a terminal, the program says the number is out of range and asks again, as the NIST program does for the generator and parameter menus.
 - A template file that is too short is treated like a missing one, so NonOverlappingTemplate is skipped with the same message. The NIST code repeats the last bit it read.
 - A nan p-value no longer crashes the final report. OverlappingTemplate gives nan for every stream when n < 1032, and LinearComplexity when n is less than its block length M. Such values are left out of the test's row, the way the RandomExcursions tests leave out the streams they don't apply to, so a test with only nan values shows `----` and `------`.
 

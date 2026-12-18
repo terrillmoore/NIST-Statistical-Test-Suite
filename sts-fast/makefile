@@ -14,7 +14,7 @@ OBJ = $(OBJDIR)/assess.o $(OBJDIR)/frequency.o $(OBJDIR)/blockFrequency.o \
       $(OBJDIR)/randomExcursionsVariant.o $(OBJDIR)/linearComplexity.o \
       $(OBJDIR)/dfft.o $(OBJDIR)/cephes.o $(OBJDIR)/matrix.o \
       $(OBJDIR)/utilities.o $(OBJDIR)/generators.o $(OBJDIR)/genutils.o \
-      $(OBJDIR)/patterns.o
+      $(OBJDIR)/patterns.o $(OBJDIR)/nist_os_posix.o
 
 assess-fast: $(OBJ)
 	$(CC) -o $@ $(OBJ) -lm
@@ -84,6 +84,9 @@ $(OBJDIR)/matrix.o: $(SRCDIR)/matrix.c defs.h externs.h utilities.h matrix.h
 $(OBJDIR)/patterns.o: $(SRCDIR)/patterns.c defs.h externs.h utilities.h
 	$(CC) -o $@ $(GCCFLAGS) $(SRCDIR)/patterns.c
 
+$(OBJDIR)/nist_os_posix.o: $(SRCDIR)/nist_os_posix.c nist_os.h
+	$(CC) -o $@ $(GCCFLAGS) $(SRCDIR)/nist_os_posix.c
+
 $(OBJDIR)/genutils.o: $(SRCDIR)/genutils.c config.h genutils.h
 	$(CC) -o $@ $(GCCFLAGS) $(SRCDIR)/genutils.c
 
@@ -91,7 +94,7 @@ $(OBJDIR)/cephes.o: $(SRCDIR)/cephes.c cephes.h
 	$(CC) -o $@ $(GCCFLAGS) $(SRCDIR)/cephes.c
 
 $(OBJDIR)/utilities.o: $(SRCDIR)/utilities.c defs.h externs.h utilities.h config.h \
-        generators.h stat_fncs.h
+        generators.h stat_fncs.h nist_os.h
 	$(CC) -o $@ $(GCCFLAGS) $(SRCDIR)/utilities.c
 
 $(OBJDIR)/generators.o: $(SRCDIR)/generators.c defs.h externs.h utilities.h \
