@@ -1,0 +1,35 @@
+# Checks that every commit in a pull request, other than merge commits,
+# carries a Signed-off-by line with its author's email address, as
+# CONTRIBUTING.md requires.
+
+name: DCO
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sign-off:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Signed-off-by lines
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          status=0
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            email=$(git log -1 --format=%ae "$commit")
+            if ! git log -1 --format=%B "$commit" |
+                grep '^Signed-off-by: ' | grep -qF "<$email>"; then
+              echo "::error::commit $commit has no Signed-off-by line for <$email>; see CONTRIBUTING.md"
+              status=1
+            fi
+          done
+          exit $status
