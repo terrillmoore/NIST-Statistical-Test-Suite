@@ -1,6 +1,6 @@
 # sts-fast
 
-`assess-fast` is a faster version of `assess` from `../sts` (sts-2.1.2, the NIST SP 800-22 statistical test suite). For valid input it writes the same files under `experiments/`, byte for byte, as the NIST code, and it needs much less CPU time to do it. On our test runs it used about 1/200 of the CPU time of `../sts/assess` as built by its makefile, which passes no optimization flag, and about 1/90 of the same NIST sources built with `-O2`.
+`assess-fast` is a faster version of `assess` from `../sts` (sts-2.1.2, the NIST SP 800-22 statistical test suite). It needs much less CPU time. By default it corrects the probabilities that the OverlappingTemplate test uses (see below). With `-nist` it uses the NIST code's probabilities, and for valid input it then writes the same files under `experiments/`, byte for byte, as the NIST code. On our test runs it used about 1/200 of the CPU time of `../sts/assess` as built by its makefile, which passes no optimization flag, and about 1/90 of the same NIST sources built with `-O2`.
 
 The sources started as a copy of `../sts`. Files that did not need to change are identical to their NIST counterparts, so `diff -r ../sts/src src`, `diff -r ../sts/include include` and `diff ../sts/makefile makefile` show every change.
 
@@ -13,7 +13,13 @@ $ cd ../sts
 $ ../sts-fast/assess-fast 100000 <../test/data-pi-all-10-streams.txt
 ```
 
-The prompts, the answers it accepts and the files it writes are the same as for `../sts/assess`.
+To reproduce the NIST code's output, give `-nist` before the stream length:
+
+```console
+$ ../sts-fast/assess-fast -nist 100000 <../test/data-pi-all-10-streams.txt
+```
+
+The prompts and the answers it accepts are the same as for `../sts/assess`.
 
 ## What changed
 
@@ -27,9 +33,11 @@ The prompts, the answers it accepts and the files it writes are the same as for 
 - The makefile builds with `-O3`.
 - `generators.c` and `genutils.c` only have fixes for compiler warnings, which don't change what the generators compute.
 
-Every floating-point value that ends up in an output file is computed with the original expressions in the original order, except in two places where a comment in the source shows that a shortcut gives the same double (Serial's sum of squares and the DFT threshold test), so the p-values print the same. The build uses no `-ffast-math`, no `-march` and no threads.
+Apart from the OverlappingTemplate probabilities described below, every floating-point value that ends up in an output file is computed with the original expressions in the original order, except in two places where a comment in the source shows that a shortcut gives the same double (Serial's sum of squares and the DFT threshold test), so the p-values print the same. The build uses no `-ffast-math`, no `-march` and no threads.
 
 ## Behaviour that differs from ../sts
+
+Without `-nist`, the OverlappingTemplate test uses the exact probabilities of 0, 1, 2, 3, 4 and 5 or more matches of m ones in a block of 1032 random bits. SP 800-22 Rev 1a (section 3.8) gives these for m = 9: 0.364091, 0.185659, 0.139381, 0.100571, 0.070432 and 0.139865, from K. Hamano and T. Kaneko, "The Correction of the Overlapping Template Matching Test Included in NIST Randomness Test Suite", IEICE Trans. Fundamentals E90-A(9), 2007, pp. 1788-1792. The NIST code still computes them with `Pr()`, a compound Poisson approximation that ignores the ends of the block and the 0 that must separate two runs of ones; it gives 0.367879, 0.183940, 0.137955, 0.099634, 0.069935 and 0.140657. Because the error is the same for every block, it grows with the number of blocks, and long streams from a good generator fail the test too often. `exactProbabilities()` in `src/overlappingTemplateMatchings.c` computes the exact values for any m from 1 to 1032 by following the trailing run of ones and the match count bit by bit; for m = 9 it gives the Rev 1a values. It uses only additions and halvings, so the values don't depend on libm. For m outside that range the test falls back to `Pr()`, as with `-nist`. Roberto A. Foglietta (@robang74) pointed out the error in [#19](https://github.com/terrillmoore/NIST-Statistical-Test-Suite/pull/19).
 
 `assess-fast` returns 0 after a good run and 1 for the usage message, where `../sts/assess` returns 1 and 0. It also returns 1 when the input file runs out before the last stream, after writing the output files as described below. Both programs exit with status 255 when they can't open the input file or an output file.
 
@@ -46,4 +54,4 @@ The other differences only show up on input that the NIST code cannot handle:
 
 ## How it was checked
 
-Every output file of this build was compared with the NIST build's on more than 1,500 runs: each test alone, in groups and all 15 together, binary and ASCII input (NIST-style lines, one long line, tabs, CRLF), n from a few bits to about 2.1 million, 1 to 20 streams, and parameter values across the usual ranges, on input from `/dev/urandom`, weak generators (LCGs, a 16-bit LFSR, MT19937, a biased source), compressed files, executables and the NIST sample data. All of them were identical. valgrind found no errors on a sample of these runs. Built-in generators 1-7 give the same files as before. Micali-Schnorr and SHA-1 (generators 8 and 9) can't be compared this way, because their output already differs between two runs of the NIST build (both read uninitialised memory). The NIST DFT test reads `X[n]`, one double past the end of its array, when n is even, and that read is gone here. All of this was done on x86-64 with gcc 14.
+Every output file of this build, using the NIST probabilities (`-nist`), was compared with the NIST build's on more than 1,500 runs: each test alone, in groups and all 15 together, binary and ASCII input (NIST-style lines, one long line, tabs, CRLF), n from a few bits to about 2.1 million, 1 to 20 streams, and parameter values across the usual ranges, on input from `/dev/urandom`, weak generators (LCGs, a 16-bit LFSR, MT19937, a biased source), compressed files, executables and the NIST sample data. All of them were identical. valgrind found no errors on a sample of these runs. Built-in generators 1-7 give the same files as before. Micali-Schnorr and SHA-1 (generators 8 and 9) can't be compared this way, because their output already differs between two runs of the NIST build (both read uninitialised memory). The NIST DFT test reads `X[n]`, one double past the end of its array, when n is even, and that read is gone here. All of this was done on x86-64 with gcc 14.

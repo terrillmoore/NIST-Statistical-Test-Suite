@@ -76,18 +76,57 @@ onesWindows(int n, int m)
 	return hit;
 }
 
+/* Exact probabilities that a random M-bit block holds 0, 1, ..., K-1 and at least K
+   overlapping matches of m ones (1 <= m <= M <= OVERLAPPING_M, K <= OVERLAPPING_K), as
+   tabulated in SP 800-22 Rev 1a section 3.8 for m = 9. The state after each bit is the
+   number of trailing ones (at most m) and the matches so far (at most K). Only additions
+   and halvings, so the values don't depend on libm. */
+#define	OVERLAPPING_M	1032
+#define	OVERLAPPING_K	5
+
+static void
+exactProbabilities(int m, int M, int K, double *pi)
+{
+	static double	a[OVERLAPPING_M+1][OVERLAPPING_K+1], b[OVERLAPPING_M+1][OVERLAPPING_K+1];
+	double			(*cur)[OVERLAPPING_K+1] = a, (*next)[OVERLAPPING_K+1] = b, (*t)[OVERLAPPING_K+1], v;
+	int				bit, r, c;
+
+	memset(a, 0, sizeof(a));
+	cur[0][0] = 1.0;
+	for ( bit=0; bit<M; bit++ ) {
+		memset(next, 0, (m+1) * sizeof(next[0]));
+		for ( r=0; r<=m; r++ )
+			for ( c=0; c<=K; c++ ) {
+				v = cur[r][c] / 2;
+				next[0][c] += v;							/* a zero */
+				if ( r+1 < m )								/* a one */
+					next[r+1][c] += v;
+				else
+					next[m][c < K ? c+1 : K] += v;
+			}
+		t = cur;
+		cur = next;
+		next = t;
+	}
+	for ( c=0; c<=K; c++ ) {
+		pi[c] = 0.0;
+		for ( r=0; r<=m; r++ )
+			pi[c] += cur[r][c];
+	}
+}
+
 void
 OverlappingTemplateMatchings(int m, int n)
 {
 	int				i;
 	double			W_obs, eta, sum, chi2, p_value, lambda;
-	int				M, N, K = 5;
+	int				M, N, K = OVERLAPPING_K;
 	unsigned int	nu[6] = { 0, 0, 0, 0, 0, 0 };
 	//double			pi[6] = { 0.143783, 0.139430, 0.137319, 0.124314, 0.106209, 0.348945 };
 	double			pi[6] = { 0.364091, 0.185659, 0.139381, 0.100571, 0.0704323, 0.139865 };
 	const uint64_t	*hit = NULL;
 
-	M = 1032;
+	M = OVERLAPPING_M;
 	N = n/M;
 	
 	if ( (m < 0) || ((m >= 1) && (m <= M) && (N > 0) && ((hit = onesWindows(n, m)) == NULL)) ) {
@@ -98,12 +137,16 @@ OverlappingTemplateMatchings(int m, int n)
 	
 	lambda = (double)(M-m+1)/pow(2,m);
 	eta = lambda/2.0;
-	sum = 0.0;
-	for ( i=0; i<K; i++ ) {			/* Compute Probabilities */
-		pi[i] = Pr(i, eta);
-		sum += pi[i];
+	if ( nistMode || (m < 1) || (m > M) ) {
+		sum = 0.0;
+		for ( i=0; i<K; i++ ) {			/* Compute Probabilities */
+			pi[i] = Pr(i, eta);
+			sum += pi[i];
+		}
+		pi[K] = 1 - sum;
 	}
-	pi[K] = 1 - sum;
+	else
+		exactProbabilities(m, M, K, pi);
 
 	for ( i=0; i<N; i++ ) {
 		if ( m < 1 )

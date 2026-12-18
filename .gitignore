@@ -58,3 +58,6 @@ sts/assess
 sts-fast/obj
 sts-fast/assess-fast
 .vscode
+
+# local notes for agent sessions
+.session-handoff.md

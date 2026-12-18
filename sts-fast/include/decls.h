@@ -13,6 +13,7 @@ FILE		*results[NUMOFTESTS+1];	// FILE OUTPUT STREAM
 FILE		*freqfp;				// FILE OUTPUT STREAM
 FILE		*summary;				// FILE OUTPUT STREAM
 int			testVector[NUMOFTESTS+1];
+int			nistMode;				// -nist given (see externs.h)
 
 char	generatorDir[NUMOFGENERATORS][20] = { "AlgorithmTesting", "LCG", "QCG1", "QCG2","CCG", "XOR",
 			"MODEXP", "BBS", "MS", "G-SHA1" };
