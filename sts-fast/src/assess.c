@@ -65,13 +65,16 @@ main(int argc, char *argv[])
 	char	*streamFile;	/* STREAM FILENAME     */
 	
 
-	if ( argc != 2 ) {
-		printf("Usage: %s <stream length>\n", argv[0]);
+	if ( (argc == 3) && (strcmp(argv[1], "-nist") == 0) )
+		nistMode = 1;
+	if ( argc != 2 + nistMode ) {
+		printf("Usage: %s [-nist] <stream length>\n", argv[0]);
 		printf("   <stream length> is the length of the individual bit stream(s) to be processed\n");
+		printf("   -nist reproduces the NIST code's OverlappingTemplate probabilities\n");
 		return 1;
 	}
 
-	tp.n = atoi(argv[1]);
+	tp.n = atoi(argv[1 + nistMode]);
 	tp.blockFrequencyBlockLength = 128;
 	tp.nonOverlappingTemplateBlockLength = 9;
 	tp.overlappingTemplateBlockLength = 9;
