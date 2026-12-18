@@ -7,6 +7,7 @@ U T I L I T I E S
 #include <string.h>
 #include <math.h>
 #include <time.h>
+#include <limits.h>
 #include "../include/externs.h"
 #include "../include/utilities.h"
 #include "../include/generators.h"
@@ -25,14 +26,133 @@ static int				asciiAtEnd;
 static void	runTests(void);
 
 
-/* Stops the program when an answer cannot be read: the input ended or is not a number */
+/*
+ * Answers to the prompts are read from stdin with fgetc(). The format:
+ *
+ * - An answer is a token: a run of bytes other than white space (space, tab, newline, CR,
+ *   vertical tab, form feed). Any amount of white space, blank lines included, separates
+ *   answers. A NUL byte is an error.
+ * - A number is an optional sign and one or more decimal digits, the whole token, and must
+ *   fit in an int. "12" is the number 12, never 1 then 2.
+ * - The file name is one token; any byte other than white space and NUL may appear in it.
+ * - The test mask is 15 digits, each 0 or 1. White space other than a newline may appear
+ *   between the digits; the mask may not continue onto another line, and white space or the
+ *   end of the input must follow it.
+ *
+ * Any other answer, or the end of the input, stops the program with status 1.
+ */
 static void
-checkAnswer(int got)
+answerError(const char *why)
 {
-	if ( got != 1 ) {
-		printf("\n\nCould not read the answer: the input ended or is not a number.\n");
-		exit(1);
+	printf("\n\nCould not read the answer: %s.\n", why);
+	exit(1);
+}
+
+static int
+answerChar(void)
+{
+	int		c = fgetc(stdin);
+
+	if ( (c == EOF) && ferror(stdin) )
+		answerError("error reading the input");
+	if ( c == '\0' )
+		answerError("the input holds a NUL byte");
+	return c;
+}
+
+static int
+isAnswerSpace(int c)
+{
+	return (c == ' ') || (c == '\t') || (c == '\n') || (c == '\r') || (c == '\v') || (c == '\f');
+}
+
+/* Returns the next token as a string the caller frees */
+static char *
+readToken(void)
+{
+	char	*token = NULL, *grown;
+	size_t	length = 0, size = 0;
+	int		c;
+
+	while ( isAnswerSpace(c = answerChar()) )
+		;
+	if ( c == EOF )
+		answerError("the input ended");
+	do {
+		if ( length + 1 >= size ) {
+			if ( size >= (size_t)INT_MAX )
+				answerError("the answer is too long");
+			size = (size == 0) ? 64 : 2 * size;
+			if ( size > (size_t)INT_MAX )
+				size = (size_t)INT_MAX;
+			if ( (grown = (char *)realloc(token, size)) == NULL )
+				answerError("not enough memory");
+			token = grown;
+		}
+		token[length++] = (char)c;
+	} while ( ((c = answerChar()) != EOF) && !isAnswerSpace(c) );
+	token[length] = '\0';
+	return token;
+}
+
+static int
+readNumber(void)
+{
+	char		*token = readToken(), *p = token;
+	long long	value = 0;
+	int			negative = 0;
+
+	if ( (*p == '+') || (*p == '-') )
+		negative = (*p++ == '-');
+	if ( *p == '\0' )
+		answerError("the answer is not a whole number");
+	for ( ; *p != '\0'; p++ ) {
+		if ( (*p < '0') || (*p > '9') )
+			answerError("the answer is not a whole number");
+		value = 10 * value + (*p - '0');
+		if ( value > (long long)INT_MAX + negative )
+			answerError("the number is too large");
 	}
+	free(token);
+	return (int)(negative ? -value : value);
+}
+
+/* A number from 0 to high */
+static int
+readChoice(int high)
+{
+	int		value = readNumber();
+
+	if ( (value < 0) || (value > high) ) {
+		if ( high == 1 )
+			answerError("the answer must be 0 or 1");
+		answerError("the answer is out of range");
+	}
+	return value;
+}
+
+/* The test mask: NUMOFTESTS digits 0 or 1 into v[1] .. v[NUMOFTESTS] */
+static void
+readTestMask(int *v)
+{
+	int		i, c;
+
+	while ( isAnswerSpace(c = answerChar()) )
+		;
+	for ( i=1; ; c=answerChar() ) {
+		if ( (c == '0') || (c == '1') ) {
+			v[i] = c - '0';
+			if ( ++i > NUMOFTESTS )
+				break;
+		}
+		else if ( (c == EOF) || (c == '\n') )
+			answerError("the test mask needs 15 digits on one line");
+		else if ( !isAnswerSpace(c) )
+			answerError("the test mask may hold only 0 and 1");
+	}
+	c = answerChar();
+	if ( (c != EOF) && !isAnswerSpace(c) )
+		answerError("the test mask has more than 15 digits");
 }
 
 
@@ -49,7 +169,7 @@ displayGeneratorOptions()
 	printf("    [6] Modular Exponentiation     [7] Blum-Blum-Shub\n");
 	printf("    [8] Micali-Schnorr             [9] G Using SHA-1\n\n");
 	printf("   Enter Choice: ");
-	checkAnswer(scanf("%d", &option));
+	option = readNumber();
 	printf("\n\n");
 
 	return option;
@@ -59,7 +179,6 @@ displayGeneratorOptions()
 int
 generatorOptions(char** streamFile)
 {
-	char	file[200];
 	int		option = NUMOFGENERATORS+1;
 	FILE	*fp;
 	
@@ -68,9 +187,7 @@ generatorOptions(char** streamFile)
 		switch( option ) {
 			case 0:
 				printf("\t\tUser Prescribed Input File: ");
-				checkAnswer(scanf("%s", file));
-				*streamFile = (char*)calloc(200, sizeof(char));
-				sprintf(*streamFile, "%s", file);
+				*streamFile = readToken();
 				printf("\n");
 				if ( (fp = fopen(*streamFile, "r")) == NULL ) {
 					printf("File Error:  file %s could not be opened.\n",  *streamFile);
@@ -140,7 +257,7 @@ chooseTests()
 	printf("            Enter 0 if you DO NOT want to apply all of the\n");
 	printf("            statistical tests to each sequence and 1 if you DO.\n\n");
 	printf("   Enter Choice: ");
-	checkAnswer(scanf("%d", &testVector[0]));
+	testVector[0] = readChoice(1);
 	printf("\n");
 	if ( testVector[0] == 1 )
 		for( i=1; i<=NUMOFTESTS; i++ )
@@ -152,8 +269,7 @@ chooseTests()
 		printf("      123456789111111\n");
 		printf("               012345\n");
 		printf("      ");
-		for ( i=1; i<=NUMOFTESTS; i++ ) 
-			checkAnswer(scanf("%1d", &testVector[i]));
+		readTestMask(testVector);
 		printf("\n\n");
 	}
 }
@@ -188,7 +304,7 @@ fixParameters()
 			printf("    [%d] Linear Complexity Test - block length(M):       %d\n", counter++, tp.linearComplexitySequenceLength);
 		printf("\n");
 		printf("   Select Test (0 to continue): ");
-		checkAnswer(scanf("%1d", &testid));
+		testid = readNumber();
 		printf("\n");
 		
 		counter = 0;
@@ -196,7 +312,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Block Frequency Test block length: ");
-				checkAnswer(scanf("%d", &tp.blockFrequencyBlockLength));
+				tp.blockFrequencyBlockLength = readNumber();
 				printf("\n");
 				continue;
 			}
@@ -205,7 +321,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter NonOverlapping Template Test block Length: ");
-				checkAnswer(scanf("%d", &tp.nonOverlappingTemplateBlockLength));
+				tp.nonOverlappingTemplateBlockLength = readNumber();
 				printf("\n");
 				continue;
 			}
@@ -214,7 +330,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Overlapping Template Test block Length: ");
-				checkAnswer(scanf("%d", &tp.overlappingTemplateBlockLength));
+				tp.overlappingTemplateBlockLength = readNumber();
 				printf("\n");
 				continue;
 			}
@@ -223,7 +339,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Approximate Entropy Test block Length: ");
-				checkAnswer(scanf("%d", &tp.approximateEntropyBlockLength));
+				tp.approximateEntropyBlockLength = readNumber();
 				printf("\n");
 				continue;
 			}
@@ -232,7 +348,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Serial Test block Length: ");
-				checkAnswer(scanf("%d", &tp.serialBlockLength));
+				tp.serialBlockLength = readNumber();
 				printf("\n");
 				continue;
 			}
@@ -241,7 +357,7 @@ fixParameters()
 			counter++;
 			if ( counter == testid ) {
 				printf("   Enter Linear Complexity Test block Length: ");
-				checkAnswer(scanf("%d", &tp.linearComplexitySequenceLength));
+				tp.linearComplexitySequenceLength = readNumber();
 				printf("\n");
 				continue;
 			}
@@ -260,7 +376,7 @@ fileBasedBitStreams(char *streamFile)
 	printf("    [0] ASCII - A sequence of ASCII 0's and 1's\n");
 	printf("    [1] Binary - Each byte in data file contains 8 bits of data\n\n");
 	printf("   Select input mode:  ");
-	checkAnswer(scanf("%1d", &mode));
+	mode = readChoice(1);
 	printf("\n");
 	if ( mode == 0 ) {
 		if ( (fp = fopen(streamFile, "r")) == NULL ) {
@@ -565,7 +681,7 @@ openOutputStreams(int option)
 		}
 	}
 	printf("   How many bitstreams? ");
-	checkAnswer(scanf("%d", &numOfBitStreams));
+	numOfBitStreams = readNumber();
 	tp.numOfBitStreams = numOfBitStreams;
 	printf("\n");
 }
