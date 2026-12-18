@@ -8,6 +8,13 @@ U T I L I T I E S
 #include <math.h>
 #include <time.h>
 #include <limits.h>
+#ifdef _WIN32
+#include <io.h>
+#define	isatty	_isatty
+#define	fileno	_fileno
+#else
+#include <unistd.h>
+#endif
 #include "../include/externs.h"
 #include "../include/utilities.h"
 #include "../include/generators.h"
@@ -39,7 +46,9 @@ static void	runTests(void);
  *   between the digits; the mask may not continue onto another line, and white space or the
  *   end of the input must follow it.
  *
- * Any other answer, or the end of the input, stops the program with status 1.
+ * Any other answer, or the end of the input, stops the program with status 1. The one
+ * exception: when stdin is a terminal, a menu choice that is a number but out of range makes
+ * the program say so and ask again.
  */
 static void
 answerError(const char *why)
@@ -117,16 +126,35 @@ readNumber(void)
 	return (int)(negative ? -value : value);
 }
 
-/* A number from 0 to high */
 static int
-readChoice(int high)
+answersFromTerminal(void)
 {
-	int		value = readNumber();
+	static int	terminal = -1;
 
-	if ( (value < 0) || (value > high) ) {
-		if ( high == 1 )
-			answerError("the answer must be 0 or 1");
+	if ( terminal < 0 )
+		terminal = isatty(fileno(stdin)) ? 1 : 0;
+	return terminal;
+}
+
+/* An out-of-range menu choice: an error unless stdin is a terminal, where the caller asks again */
+static void
+outOfRange(void)
+{
+	if ( !answersFromTerminal() )
 		answerError("the answer is out of range");
+	printf("Error:  Out of range - Try again!\n");
+}
+
+/* 0 or 1 */
+static int
+readZeroOrOne(void)
+{
+	int		value;
+
+	while ( ((value = readNumber()) != 0) && (value != 1) ) {
+		if ( !answersFromTerminal() )
+			answerError("the answer must be 0 or 1");
+		printf("Error:  Enter 0 or 1: ");
 	}
 	return value;
 }
@@ -230,7 +258,7 @@ generatorOptions(char** streamFile)
 				break;
 			*/
 			default:
-				printf("Error:  Out of range - Try again!\n");
+				outOfRange();
 				break;
 		}
 	}
@@ -257,7 +285,7 @@ chooseTests()
 	printf("            Enter 0 if you DO NOT want to apply all of the\n");
 	printf("            statistical tests to each sequence and 1 if you DO.\n\n");
 	printf("   Enter Choice: ");
-	testVector[0] = readChoice(1);
+	testVector[0] = readZeroOrOne();
 	printf("\n");
 	if ( testVector[0] == 1 )
 		for( i=1; i<=NUMOFTESTS; i++ )
@@ -306,6 +334,10 @@ fixParameters()
 		printf("   Select Test (0 to continue): ");
 		testid = readNumber();
 		printf("\n");
+		if ( (testid < 0) || (testid >= counter) ) {
+			outOfRange();
+			continue;
+		}
 		
 		counter = 0;
 		if ( testVector[TEST_BLOCK_FREQUENCY] == 1 ) {
@@ -376,7 +408,7 @@ fileBasedBitStreams(char *streamFile)
 	printf("    [0] ASCII - A sequence of ASCII 0's and 1's\n");
 	printf("    [1] Binary - Each byte in data file contains 8 bits of data\n\n");
 	printf("   Select input mode:  ");
-	mode = readChoice(1);
+	mode = readZeroOrOne();
 	printf("\n");
 	if ( mode == 0 ) {
 		if ( (fp = fopen(streamFile, "r")) == NULL ) {
