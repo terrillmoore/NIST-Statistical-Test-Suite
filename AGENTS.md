@@ -10,6 +10,8 @@ A copy of the NIST Statistical Test Suite (STS) for random number generators, th
 
 The repository is public domain. Contributions must be released into the public domain; don't add files under MIT, GPL or any other license.
 
+Every commit in a pull request needs a `Signed-off-by:` line for its author (`git commit -s`); `.github/workflows/dco.yml` checks it. `CONTRIBUTING.md` says what the sign-off certifies. An agent commits with the sign-off of the person it works for, and only when that person has agreed to it.
+
 ## Build and run
 
 Git doesn't store empty directories, and neither `make` nor `assess` creates the object and output directories, so run `setup.sh` once after checkout (rerunning it is harmless):

@@ -20,6 +20,7 @@ Given that this is rather useful code, and that it was unavailable in January 20
     - [Bitstreams, the parameter to assess, and data files](#bitstreams-the-parameter-to-assess-and-data-files)
     - [Random Number Generators and floating-point data](#random-number-generators-and-floating-point-data)
 - [Anomalies](#anomalies)
+- [Contributors](#contributors)
 
 <!-- /TOC -->
 
@@ -303,3 +304,17 @@ I've noted the following:
     ```
 
 3. Several of the generators seem to generate `igamc: UNDERFLOW` errors over and over during the test. These are all generators that fail the tests, so I assume it's due to insufficient randomness. The message comes from function `cephes_igamc()` in file `cephes.c`; this is used many places, and I've not tracked down which test is causing this.
+
+## Contributors
+
+The code in `sts/` was written at NIST and released by NIST into the public domain.
+
+Others have improved this repository:
+
+- Andrei Balan (@AndreiBalan-dev) wrote `sts-fast/` (#18) and fixed its compiler warnings and a crash on nan p-values (#22).
+- Mako Bates (@ShapeOfMatter) fixed how `setup.sh` called `experiments/create-dir-script` (#11).
+- @WeileiZeng fixed a typo in this README (#17).
+- @TyeolRik reported the out-of-bounds read in the DFT test (#10).
+- Roberto A. Foglietta (@robang74) found the error in NIST's OverlappingTemplate probabilities and proposed a fix (#19).
+
+To contribute, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
