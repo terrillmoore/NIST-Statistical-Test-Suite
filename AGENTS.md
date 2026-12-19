@@ -57,7 +57,14 @@ Exit status: 0 after a good run; 1 for usage, an answer file that ends early, or
 
 ### Comparing sts-fast with sts
 
-With `-nist` and valid input, `assess-fast` must write the same files under `experiments/`, byte for byte, as `assess`. Every change to `sts-fast` keeps that true; check it by running both on the same answers and comparing the trees:
+With `-nist` and valid input, `assess-fast` must write the same files under `experiments/`, byte for byte, as `assess`. Every change to `sts-fast` keeps that true. `test/compare.sh` checks it case by case, after both programs are built; CI (`.github/workflows/ci.yml`) runs it on every push to master and every pull request, and `test/compare.sh --full` weekly:
+
+```bash
+test/compare.sh          # short cases, about 20 s
+test/compare.sh --full   # all cases, including generated inputs (test/make-inputs.py)
+```
+
+A new behavior of `assess-fast` that NIST's program lacks belongs in `sts-fast/README.md`, and, if `sts/assess` can't run the case, in the `assess-fast`-only part of `test/compare.sh`. To compare one case by hand:
 
 ```bash
 cd sts

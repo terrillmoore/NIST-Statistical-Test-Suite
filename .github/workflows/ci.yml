@@ -1,0 +1,55 @@
+# Builds sts and sts-fast and checks with test/compare.sh that
+# assess-fast -nist writes the same files as sts/assess.
+#
+# Pushes to master and pull requests run the short cases. The weekly run
+# and a manual run (workflow_dispatch) run all cases, both with the
+# normal build of assess-fast and with an AddressSanitizer and
+# UndefinedBehaviorSanitizer build.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          ./setup.sh
+          make -C sts
+          make -C sts-fast
+
+      - name: Compare (short cases)
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: test/compare.sh
+
+      - name: Compare (all cases)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: test/compare.sh --full
+
+  sanitizers:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          ./setup.sh
+          make -C sts
+          make -C sts-fast CC="/usr/bin/gcc -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
+
+      - name: Compare (all cases, sanitizer build)
+        run: test/compare.sh --full
